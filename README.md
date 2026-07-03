@@ -33,10 +33,9 @@ launchforge-ai/
 │   │   └── generation-form.tsx
 │   └── layout/
 │       ├── site-nav.tsx
-│       └── dashboard-nav.tsx
+│       └── app-sidebar.tsx
 ├── lib/
-│   ├── utils.ts
-│   └── mock-data.ts
+│   └── utils.ts
 └── types/
     └── index.ts
 ```

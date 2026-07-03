@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { actionGetProjectList, type ProjectListItem } from "@/app/actions/analytics";
 import { actionGetDeployments, type DeploymentRecord } from "@/app/actions/deployments";
+import { actionAskAssistant, type AssistantTurn } from "@/app/actions/assistant";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -80,22 +81,47 @@ function StatCard({
 }
 
 // ── AI assistant panel ────────────────────────────────────────────────────────
+// Real Claude calls via actionAskAssistant — no canned responses. Errors (missing
+// API key, rate limits) surface honestly in the thread.
+
+const GREETING = "Hi! I can help you plan your next move — generating a business, deploying a site, or figuring out what to work on. What would you like to do?";
 
 function AIAssistantPanel() {
   const [input, setInput] = useState("");
-  const [msgs, setMsgs] = useState<Array<{ role: "user" | "ai"; text: string }>>([
-    { role: "ai", text: "Hi! I can generate business ideas, review your projects, set up integrations, or help you plan your launch strategy. What would you like to build?" },
+  const [thinking, setThinking] = useState(false);
+  const [msgs, setMsgs] = useState<Array<{ role: "user" | "ai"; text: string; isError?: boolean }>>([
+    { role: "ai", text: GREETING },
   ]);
 
-  function send() {
+  async function send() {
     const text = input.trim();
-    if (!text) return;
-    setMsgs((m) => [
-      ...m,
-      { role: "user", text },
-      { role: "ai", text: "Great idea! Head to Business Generator to build this out end-to-end — I'll run market research, product design, website generation, and marketing strategy for you." },
-    ]);
+    if (!text || thinking) return;
     setInput("");
+    setMsgs((m) => [...m, { role: "user", text }]);
+    setThinking(true);
+
+    // History for context: everything after the greeting, minus errors.
+    const history: AssistantTurn[] = msgs
+      .slice(1)
+      .filter((m) => !m.isError)
+      .map((m) => ({ role: m.role === "ai" ? "assistant" as const : "user" as const, content: m.text }));
+    history.push({ role: "user", content: text });
+
+    try {
+      const res = await Promise.race([
+        actionAskAssistant(text, history),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 45_000)),
+      ]);
+      if (res.success) {
+        setMsgs((m) => [...m, { role: "ai", text: res.response }]);
+      } else {
+        setMsgs((m) => [...m, { role: "ai", text: res.error, isError: true }]);
+      }
+    } catch {
+      setMsgs((m) => [...m, { role: "ai", text: "The assistant took too long to respond. Please try again.", isError: true }]);
+    } finally {
+      setThinking(false);
+    }
   }
 
   return (
@@ -136,18 +162,6 @@ function AIAssistantPanel() {
           </svg>
         </div>
         <span style={{ fontSize: 13, fontWeight: 600, color: "#fafafa" }}>AI Assistant</span>
-        <span
-          style={{
-            marginLeft: "auto",
-            fontSize: 10.5,
-            color: "#22c55e",
-            background: "rgba(34,197,94,0.1)",
-            padding: "2px 7px",
-            borderRadius: 100,
-          }}
-        >
-          Online
-        </span>
       </div>
 
       {/* Messages */}
@@ -159,17 +173,34 @@ function AIAssistantPanel() {
                 maxWidth: "85%",
                 padding: "9px 12px",
                 borderRadius: m.role === "user" ? "10px 10px 2px 10px" : "10px 10px 10px 2px",
-                background: m.role === "user" ? "rgba(59,130,246,0.15)" : "#18181b",
-                border: `1px solid ${m.role === "user" ? "rgba(59,130,246,0.2)" : "rgba(255,255,255,0.06)"}`,
+                background: m.role === "user" ? "rgba(59,130,246,0.15)" : m.isError ? "rgba(239,68,68,0.08)" : "#18181b",
+                border: `1px solid ${m.role === "user" ? "rgba(59,130,246,0.2)" : m.isError ? "rgba(239,68,68,0.25)" : "rgba(255,255,255,0.06)"}`,
                 fontSize: 12.5,
-                color: "#a1a1aa",
+                color: m.isError ? "#f87171" : "#a1a1aa",
                 lineHeight: 1.6,
+                whiteSpace: "pre-wrap",
               }}
             >
               {m.text}
             </div>
           </div>
         ))}
+        {thinking && (
+          <div style={{ display: "flex", justifyContent: "flex-start" }}>
+            <div
+              style={{
+                padding: "9px 12px",
+                borderRadius: "10px 10px 10px 2px",
+                background: "#18181b",
+                border: "1px solid rgba(255,255,255,0.06)",
+                fontSize: 12.5,
+                color: "#52525b",
+              }}
+            >
+              Thinking…
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Input */}
@@ -186,7 +217,8 @@ function AIAssistantPanel() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") send(); }}
-          placeholder="Ask anything..."
+          disabled={thinking}
+          placeholder={thinking ? "Waiting for response…" : "Ask anything..."}
           style={{
             flex: 1,
             background: "#18181b",
@@ -200,13 +232,14 @@ function AIAssistantPanel() {
         />
         <button
           onClick={send}
+          disabled={thinking}
           style={{
             width: 30,
             height: 30,
             borderRadius: 6,
-            background: "#3b82f6",
+            background: thinking ? "rgba(59,130,246,0.4)" : "#3b82f6",
             border: "none",
-            cursor: "pointer",
+            cursor: thinking ? "default" : "pointer",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",

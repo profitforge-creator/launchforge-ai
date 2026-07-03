@@ -2,60 +2,20 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { PLAN_LIMITS } from "@/lib/account/types";
+import {
+  actionGetSettings,
+  actionSaveProfile,
+  actionSaveNotifications,
+  actionChangePassword,
+  type SettingsPayload,
+  type ProfileSettings,
+  type NotificationSettings,
+} from "@/app/actions/settings";
+import { actionSignOut } from "@/app/actions/auth";
 import { actionGetAllIntegrationStatuses } from "@/app/actions/integrations";
 import type { IntegrationKey, IntegrationStatus } from "@/lib/storage/integration-store";
 
-// ── Local profile store (localStorage) ───────────────────────────────────────
-
-interface ProfileState {
-  displayName: string;
-  username: string;
-  bio: string;
-  email: string;
-  createdAt: string;
-}
-
-function loadProfile(): ProfileState {
-  if (typeof window === "undefined") return defaultProfile();
-  try {
-    const raw = localStorage.getItem("lf_profile");
-    if (raw) return { ...defaultProfile(), ...JSON.parse(raw) };
-  } catch { /* ignore */ }
-  return defaultProfile();
-}
-
-function defaultProfile(): ProfileState {
-  return {
-    displayName: "Your Name",
-    username: "user",
-    bio: "",
-    email: "",
-    createdAt: new Date().toISOString(),
-  };
-}
-
-function saveProfile(p: ProfileState) {
-  try { localStorage.setItem("lf_profile", JSON.stringify(p)); } catch { /* ignore */ }
-}
-
-// ── Notification prefs ────────────────────────────────────────────────────────
-
-interface NotifState {
-  projectComplete: boolean;
-  deployments: boolean;
-  marketingUpdates: boolean;
-  productUpdates: boolean;
-  emailDigest: boolean;
-}
-
-const defaultNotifs: NotifState = {
-  projectComplete: true,
-  deployments: true,
-  marketingUpdates: false,
-  productUpdates: true,
-  emailDigest: false,
-};
+const SUPPORT_EMAIL = "support@launchforge.dev";
 
 // ── UI atoms ──────────────────────────────────────────────────────────────────
 
@@ -142,11 +102,13 @@ function Input({
   onChange,
   placeholder,
   multiline = false,
+  type = "text",
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
   multiline?: boolean;
+  type?: string;
 }) {
   const base: React.CSSProperties = {
     backgroundColor: "hsl(220 13% 12%)",
@@ -171,6 +133,7 @@ function Input({
   }
   return (
     <input
+      type={type}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
@@ -199,15 +162,45 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean
   );
 }
 
-function SaveBar({ onSave, saved }: { onSave: () => void; saved: boolean }) {
+function SaveBar({
+  onSave,
+  saved,
+  saving,
+  error,
+}: {
+  onSave: () => void;
+  saved: boolean;
+  saving: boolean;
+  error: string | null;
+}) {
   return (
     <div className="flex items-center justify-between mt-6">
-      {saved ? (
+      {error ? (
+        <p className="text-xs" style={{ color: "hsl(0 72% 58%)" }}>{error}</p>
+      ) : saved ? (
         <p className="text-xs" style={{ color: "hsl(151 60% 48%)" }}>Changes saved</p>
       ) : (
         <span />
       )}
-      <Btn variant="primary" onClick={onSave}>Save changes</Btn>
+      <Btn variant="primary" onClick={onSave} disabled={saving}>
+        {saving ? "Saving…" : "Save changes"}
+      </Btn>
+    </div>
+  );
+}
+
+function StorageNotice({ message }: { message: string }) {
+  return (
+    <div
+      className="rounded-xl px-4 py-3 text-xs"
+      style={{
+        border: "1px solid hsl(38 90% 55% / 0.25)",
+        backgroundColor: "hsl(38 90% 55% / 0.05)",
+        color: "hsl(38 90% 60%)",
+        lineHeight: 1.6,
+      }}
+    >
+      {message}
     </div>
   );
 }
@@ -233,56 +226,60 @@ const NAV_ITEMS: { id: SettingsSection; label: string }[] = [
   { id: "about",         label: "About"         },
 ];
 
-// ── Sections ──────────────────────────────────────────────────────────────────
+// ── Profile ───────────────────────────────────────────────────────────────────
 
-function ProfileSection() {
-  const [profile, setProfile] = useState<ProfileState>(defaultProfile());
+function ProfileSection({ payload }: { payload: SettingsPayload }) {
+  const [profile, setProfile] = useState<ProfileSettings>(payload.profile);
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => { setProfile(loadProfile()); }, []);
-
-  function set(key: keyof ProfileState, value: string) {
+  function set(key: keyof ProfileSettings, value: string) {
     setProfile((p) => ({ ...p, [key]: value }));
     setSaved(false);
+    setError(null);
   }
 
-  function handleSave() {
-    saveProfile(profile);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
+  async function handleSave() {
+    setSaving(true);
+    setError(null);
+    const res = await actionSaveProfile(profile);
+    setSaving(false);
+    if (res.success) {
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } else {
+      setError(res.error);
+    }
   }
-
-  const joined = new Date(profile.createdAt).toLocaleDateString("en-US", {
-    month: "long", day: "numeric", year: "numeric",
-  });
 
   return (
     <div className="space-y-5">
-      <SectionTitle title="Profile" sub="Browser-local profile preferences. Account identity comes from Supabase Auth." />
+      <SectionTitle title="Profile" sub="Your profile is saved to your LaunchForge account." />
 
-      {/* Avatar */}
+      {payload.storageMessage && <StorageNotice message={payload.storageMessage} />}
+
       <Card>
         <div className="flex items-center gap-5 px-5 py-5" style={{ borderBottom: "1px solid hsl(220 13% 13%)" }}>
           <div
             className="w-14 h-14 rounded-full flex items-center justify-center text-xl font-bold shrink-0"
             style={{ backgroundColor: "hsl(220 13% 18%)", color: "hsl(220 9% 55%)" }}
           >
-            {profile.displayName?.[0]?.toUpperCase() ?? "U"}
+            {(profile.displayName || payload.email || "U")[0]?.toUpperCase()}
           </div>
           <div className="flex-1">
             <p className="text-sm font-medium" style={{ color: "hsl(220 9% 76%)" }}>Profile picture</p>
             <p className="text-xs mt-0.5" style={{ color: "hsl(220 9% 36%)" }}>
-              Photo uploads available after account verification.
+              Generated from your name. Photo uploads aren&apos;t available yet.
             </p>
           </div>
-          <Btn disabled>Upload photo</Btn>
         </div>
 
         <div className="px-5 py-5 space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-xs font-medium" style={{ color: "hsl(220 9% 46%)" }}>Display name</label>
-              <Input value={profile.displayName} onChange={(v) => set("displayName", v)} placeholder="Your Name" />
+              <Input value={profile.displayName} onChange={(v) => set("displayName", v)} placeholder="Your name" />
             </div>
             <div className="space-y-1.5">
               <label className="text-xs font-medium" style={{ color: "hsl(220 9% 46%)" }}>Username</label>
@@ -297,18 +294,24 @@ function ProfileSection() {
       </Card>
 
       <Card>
-        <Row label="Email address"    value={profile.email || "Managed by Supabase Auth"} sub="Not persisted as a production profile yet" />
-        <Row label="Member since"     value={joined} last />
+        <Row
+          label="Email address"
+          value={payload.email ?? "Unknown"}
+          sub="Your sign-in email, managed by Supabase Auth"
+          last
+        />
       </Card>
 
-      <SaveBar onSave={handleSave} saved={saved} />
+      <SaveBar onSave={handleSave} saved={saved} saving={saving} error={error} />
     </div>
   );
 }
 
-// Real integration status pulled from server on mount.
-// "Connected" is only shown when a token has been authenticated against the real API.
-function AccountSection() {
+// ── Account ───────────────────────────────────────────────────────────────────
+// Integration status is real — "Connected" only shows after a token authenticated
+// against the actual platform API.
+
+function AccountSection({ payload }: { payload: SettingsPayload }) {
   const [statuses, setStatuses] = useState<Record<IntegrationKey, IntegrationStatus> | null>(null);
 
   useEffect(() => {
@@ -327,20 +330,33 @@ function AccountSection() {
       <SectionTitle title="Account" sub="Account details, plan status, and connected services." />
 
       <Card>
-        <Row label="Email"          value="Managed by Supabase Auth" sub="Primary sign-in address is read from the authenticated session" />
-        <Row label="Account status" value="Authenticated session"    sub="Status reflects local app access only" />
-        <Row label="Current plan"   value="Billing disabled"         sub="Subscription billing is not enabled in this build" last />
+        <Row label="Email" value={payload.email ?? "Unknown"} sub="Primary sign-in address from your authenticated session" />
+        <Row
+          label="Current plan"
+          value={`${payload.plan.label} · ${payload.plan.price}/mo`}
+          sub={payload.plan.blurb}
+          last
+          action={
+            <Link
+              href="/dashboard/usage"
+              className="h-8 px-4 rounded-lg text-xs font-medium flex items-center transition-colors"
+              style={{ border: "1px solid hsl(220 13% 22%)", color: "hsl(220 9% 58%)" }}
+            >
+              View usage
+            </Link>
+          }
+        />
       </Card>
 
       <div>
         <div className="flex items-center justify-between mb-3 px-0.5">
           <p className="text-xs font-medium" style={{ color: "hsl(220 9% 40%)" }}>Connected services</p>
           <Link
-            href="/dashboard/deployments"
+            href="/dashboard/integrations"
             className="text-xs font-medium transition-colors"
             style={{ color: "hsl(213 94% 56%)" }}
           >
-            Manage in Deployments →
+            Manage in Integrations →
           </Link>
         </div>
         <Card>
@@ -372,7 +388,7 @@ function AccountSection() {
                 }
                 action={
                   <Link
-                    href="/dashboard/deployments"
+                    href="/dashboard/integrations"
                     className="h-8 px-4 rounded-lg text-xs font-medium flex items-center transition-colors"
                     style={{
                       border: "1px solid hsl(220 13% 22%)",
@@ -388,82 +404,83 @@ function AccountSection() {
           })}
         </Card>
         <p className="text-xs mt-2 px-0.5" style={{ color: "hsl(220 9% 26%)", lineHeight: 1.6 }}>
-          Connections are authenticated against each platform's API. Status reflects real account authentication.
+          Connections are authenticated against each platform&apos;s API. Status reflects real account authentication.
         </p>
       </div>
     </div>
   );
 }
 
-function PlanSection() {
-  const limits = PLAN_LIMITS["trial"];
-  const unlimited = (n: number) => n === -1;
+// ── Plan ──────────────────────────────────────────────────────────────────────
+
+function PlanSection({ payload }: { payload: SettingsPayload }) {
+  const { plan } = payload;
+  const unlimited = plan.projectsLimit < 0;
+  const pct = unlimited ? 0 : Math.min((plan.projectsUsed / Math.max(plan.projectsLimit, 1)) * 100, 100);
+
+  const features = [
+    { label: "Website generation", enabled: plan.websiteGeneration },
+    { label: "Export all assets",  enabled: plan.websiteGeneration },
+    { label: "Integrations (GitHub, Vercel, Stripe)", enabled: plan.integrations },
+    { label: "Analytics", enabled: plan.analytics },
+    { label: "Unlimited projects", enabled: unlimited },
+  ];
 
   return (
     <div className="space-y-5">
-      <SectionTitle title="Plan" sub="Your current subscription and usage summary." />
+      <SectionTitle title="Plan" sub="Your current subscription and monthly usage." />
 
-      {/* Current plan card */}
       <div
         className="rounded-xl px-6 py-5"
         style={{ border: "1px solid hsl(213 94% 62% / 0.2)", backgroundColor: "hsl(213 94% 62% / 0.04)" }}
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-medium mb-1" style={{ color: "hsl(213 94% 65%)" }}>Current mode</p>
-            <h3 className="text-xl font-bold" style={{ color: "hsl(220 9% 90%)" }}>Local Preview</h3>
-            <p className="text-sm mt-1" style={{ color: "hsl(220 9% 44%)" }}>
-              Production subscription state is not wired yet.
-            </p>
+            <p className="text-xs font-medium mb-1" style={{ color: "hsl(213 94% 65%)" }}>Current plan</p>
+            <h3 className="text-xl font-bold" style={{ color: "hsl(220 9% 90%)" }}>{plan.label}</h3>
+            <p className="text-sm mt-1" style={{ color: "hsl(220 9% 44%)" }}>{plan.blurb}</p>
           </div>
           <div className="text-right shrink-0">
-            <p className="text-2xl font-bold tabular-nums" style={{ color: "hsl(220 9% 88%)" }}>No billing</p>
-            <p className="text-xs mt-0.5" style={{ color: "hsl(220 9% 36%)" }}>Launch blocker</p>
+            <p className="text-2xl font-bold tabular-nums" style={{ color: "hsl(220 9% 88%)" }}>{plan.price}</p>
+            <p className="text-xs mt-0.5" style={{ color: "hsl(220 9% 36%)" }}>per month</p>
           </div>
         </div>
-        <div className="mt-4 flex gap-2">
-          <Btn disabled>Upgrade unavailable</Btn>
-          <Btn disabled>Plans unavailable</Btn>
-        </div>
+        {plan.nextTier && (
+          <div className="mt-4">
+            <Link
+              href="/#pricing"
+              className="inline-flex h-8 px-4 rounded-lg text-xs font-medium items-center"
+              style={{ backgroundColor: "hsl(213 94% 58%)", color: "white" }}
+            >
+              Upgrade plan
+            </Link>
+          </div>
+        )}
       </div>
 
-      {/* Usage bars */}
+      {/* Real usage */}
       <Card>
-        {[
-          { label: "Projects",    used: 0, limit: "Not enforced in local preview" },
-          { label: "Generations", used: 0, limit: "Not enforced in local preview" },
-          { label: "Deployments", used: 0, limit: "Not enforced in local preview" },
-        ].map((item, i, arr) => (
-          <div
-            key={item.label}
-            className="px-5 py-4"
-            style={{ borderBottom: i < arr.length - 1 ? "1px solid hsl(220 13% 13%)" : "none" }}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-medium" style={{ color: "hsl(220 9% 72%)" }}>{item.label}</span>
-              <span className="text-xs" style={{ color: "hsl(220 9% 36%)" }}>{item.limit}</span>
-            </div>
-            <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: "hsl(220 13% 15%)" }}>
-              <div
-                className="h-full rounded-full"
-                style={{ width: "0%", backgroundColor: "hsl(213 94% 58%)" }}
-              />
-            </div>
-            <p className="text-xs mt-1.5" style={{ color: "hsl(220 9% 30%)" }}>{item.used} used</p>
+        <div className="px-5 py-4">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm font-medium" style={{ color: "hsl(220 9% 72%)" }}>Projects this month</span>
+            <span className="text-xs" style={{ color: "hsl(220 9% 36%)" }}>
+              {unlimited ? `${plan.projectsUsed} used · unlimited` : `${plan.projectsUsed} of ${plan.projectsLimit} used`}
+            </span>
           </div>
-        ))}
+          <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: "hsl(220 13% 15%)" }}>
+            <div
+              className="h-full rounded-full"
+              style={{
+                width: `${pct}%`,
+                backgroundColor: pct >= 90 ? "hsl(0 72% 58%)" : pct >= 70 ? "hsl(38 90% 55%)" : "hsl(213 94% 58%)",
+              }}
+            />
+          </div>
+        </div>
       </Card>
 
-      {/* Plan features */}
       <Card>
-        {[
-          { label: "Website generation",  enabled: limits.analytics },
-          { label: "AI advisor",          enabled: limits.aiAdvisor },
-          { label: "Deployments",         enabled: limits.deployments },
-          { label: "Analytics",           enabled: limits.analytics },
-          { label: "Priority support",    enabled: limits.prioritySupport },
-          { label: "Unlimited projects",  enabled: unlimited(limits.projectsPerMonth) },
-        ].map((f, i, arr) => (
+        {features.map((f, i, arr) => (
           <div
             key={f.label}
             className="flex items-center justify-between px-5 py-3"
@@ -482,25 +499,43 @@ function PlanSection() {
           </div>
         ))}
       </Card>
+
+      <p className="text-xs px-0.5" style={{ color: "hsl(220 9% 26%)", lineHeight: 1.6 }}>
+        Billing checkout isn&apos;t enabled yet — plans are managed by the LaunchForge team. Contact{" "}
+        <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: "hsl(213 94% 56%)" }}>{SUPPORT_EMAIL}</a> to change plans.
+      </p>
     </div>
   );
 }
 
-function NotificationsSection() {
-  const [notifs, setNotifs] = useState<NotifState>(defaultNotifs);
-  const [saved, setSaved] = useState(false);
+// ── Notifications ─────────────────────────────────────────────────────────────
 
-  function toggle(key: keyof NotifState) {
+function NotificationsSection({ payload }: { payload: SettingsPayload }) {
+  const [notifs, setNotifs] = useState<NotificationSettings>(payload.notifications);
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function toggle(key: keyof NotificationSettings) {
     setNotifs((n) => ({ ...n, [key]: !n[key] }));
     setSaved(false);
+    setError(null);
   }
 
-  function handleSave() {
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
+  async function handleSave() {
+    setSaving(true);
+    setError(null);
+    const res = await actionSaveNotifications(notifs);
+    setSaving(false);
+    if (res.success) {
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } else {
+      setError(res.error);
+    }
   }
 
-  const items: { key: keyof NotifState; label: string; sub: string }[] = [
+  const items: { key: keyof NotificationSettings; label: string; sub: string }[] = [
     { key: "projectComplete",  label: "Project completion",   sub: "Notified when a business generation finishes" },
     { key: "deployments",      label: "Deployment updates",   sub: "Status updates for Vercel deployments" },
     { key: "productUpdates",   label: "Product updates",      sub: "New features and improvements to LaunchForge" },
@@ -510,7 +545,8 @@ function NotificationsSection() {
 
   return (
     <div className="space-y-5">
-      <SectionTitle title="Notifications" sub="Control which notifications you receive." />
+      <SectionTitle title="Notifications" sub="Preferences are saved to your account. Email delivery goes live with the notification service." />
+      {payload.storageMessage && <StorageNotice message={payload.storageMessage} />}
       <Card>
         {items.map((item, i) => (
           <div
@@ -526,52 +562,117 @@ function NotificationsSection() {
           </div>
         ))}
       </Card>
-      <SaveBar onSave={handleSave} saved={saved} />
+      <SaveBar onSave={handleSave} saved={saved} saving={saving} error={error} />
     </div>
   );
 }
 
+// ── Security ──────────────────────────────────────────────────────────────────
+
 function SecuritySection() {
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function changePassword() {
+    if (busy) return;
+    if (password !== confirm) {
+      setMessage({ ok: false, text: "Passwords don't match." });
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    const res = await actionChangePassword(password);
+    setBusy(false);
+    if (res.success) {
+      setMessage({ ok: true, text: "Password updated." });
+      setPassword("");
+      setConfirm("");
+      setShowPasswordForm(false);
+    } else {
+      setMessage({ ok: false, text: res.error });
+    }
+  }
+
+  async function signOut() {
+    await actionSignOut();
+  }
+
   return (
     <div className="space-y-5">
-      <SectionTitle title="Security" sub="Manage your password, authentication, and active sessions." />
+      <SectionTitle title="Security" sub="Manage your password and session." />
 
       <Card>
-        <Row label="Password"             sub="Last changed — never"                   action={<Btn>Change password</Btn>} />
-        <Row label="Two-factor auth"      sub="Add an extra layer of account security" action={<Btn>Enable 2FA</Btn>} last />
+        <Row
+          label="Password"
+          sub="Change the password for your account"
+          last={!showPasswordForm}
+          action={
+            <Btn onClick={() => { setShowPasswordForm((s) => !s); setMessage(null); }}>
+              {showPasswordForm ? "Cancel" : "Change password"}
+            </Btn>
+          }
+        />
+        {showPasswordForm && (
+          <div className="px-5 py-4 space-y-3">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium" style={{ color: "hsl(220 9% 46%)" }}>New password</label>
+                <Input type="password" value={password} onChange={setPassword} placeholder="At least 8 characters" />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium" style={{ color: "hsl(220 9% 46%)" }}>Confirm password</label>
+                <Input type="password" value={confirm} onChange={setConfirm} placeholder="Repeat new password" />
+              </div>
+            </div>
+            <Btn variant="primary" onClick={changePassword} disabled={busy || password.length < 8}>
+              {busy ? "Updating…" : "Update password"}
+            </Btn>
+          </div>
+        )}
+      </Card>
+      {message && (
+        <p className="text-xs px-0.5" style={{ color: message.ok ? "hsl(151 60% 48%)" : "hsl(0 72% 58%)" }}>
+          {message.text}
+        </p>
+      )}
+
+      <Card>
+        <Row
+          label="Two-factor authentication"
+          sub="Not available yet — coming with the security update"
+          action={<Btn disabled>Enable 2FA</Btn>}
+          last
+        />
       </Card>
 
-      <div>
-        <p className="text-xs font-medium mb-3 px-0.5" style={{ color: "hsl(220 9% 40%)" }}>Active sessions</p>
-        <Card>
-          <div className="px-5 py-4" style={{ borderBottom: "1px solid hsl(220 13% 13%)" }}>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium" style={{ color: "hsl(220 9% 76%)" }}>Current session</p>
-                <p className="text-xs mt-0.5" style={{ color: "hsl(220 9% 36%)" }}>Windows 11 · Chrome · Active now</p>
-              </div>
-              <span
-                className="text-xs font-medium px-2 py-0.5 rounded-full"
-                style={{ backgroundColor: "hsl(151 60% 48% / 0.1)", color: "hsl(151 60% 48%)" }}
-              >
-                Active
-              </span>
-            </div>
-          </div>
-          <div className="px-5 py-4">
-            <Btn variant="danger">Sign out of all devices</Btn>
-          </div>
-        </Card>
-      </div>
+      <Card>
+        <Row
+          label="Sign out"
+          sub="End your session on this device"
+          action={<Btn onClick={signOut}>Sign out</Btn>}
+          last
+        />
+      </Card>
 
       <div>
         <p className="text-xs font-medium mb-3 px-0.5" style={{ color: "hsl(0 72% 58%)" }}>Danger zone</p>
         <Card>
           <Row
             label="Delete account"
-            sub="Permanently delete your account and all data. This cannot be undone."
+            sub="Permanently deletes your account and all data. Handled by support while self-serve deletion is being built."
             last
-            action={<Btn variant="danger">Delete account</Btn>}
+            action={
+              <a
+                href={`mailto:${SUPPORT_EMAIL}?subject=Account%20deletion%20request`}
+                className="h-8 px-4 rounded-lg text-xs font-medium flex items-center"
+                style={{ border: "1px solid hsl(0 72% 40% / 0.3)", color: "hsl(0 72% 58%)" }}
+              >
+                Request deletion
+              </a>
+            }
           />
         </Card>
       </div>
@@ -579,14 +680,34 @@ function SecuritySection() {
   );
 }
 
+// ── Support ───────────────────────────────────────────────────────────────────
+
 function SupportSection() {
-  const cards = [
-    { title: "Help Center",       sub: "Browse articles and guides",     action: "Open" },
-    { title: "Documentation",     sub: "API reference and integration",  action: "View docs" },
-    { title: "Contact Support",   sub: "Get help from our team",         action: "Send message" },
-    { title: "Report a Bug",      sub: "Tell us what went wrong",        action: "Report" },
-    { title: "Feature Request",   sub: "Suggest new functionality",      action: "Submit" },
-    { title: "FAQ",               sub: "Common questions answered",      action: "View FAQ" },
+  const cards: { title: string; sub: string; action: string; href: string }[] = [
+    {
+      title: "Contact Support",
+      sub: "Get help from our team by email",
+      action: "Email support",
+      href: `mailto:${SUPPORT_EMAIL}`,
+    },
+    {
+      title: "Report a Bug",
+      sub: "Tell us what went wrong",
+      action: "Report",
+      href: `mailto:${SUPPORT_EMAIL}?subject=Bug%20report`,
+    },
+    {
+      title: "Feature Request",
+      sub: "Suggest new functionality",
+      action: "Submit",
+      href: `mailto:${SUPPORT_EMAIL}?subject=Feature%20request`,
+    },
+    {
+      title: "Legal & Policies",
+      sub: "Terms, privacy, and data processing",
+      action: "View legal",
+      href: "/legal",
+    },
   ];
 
   return (
@@ -603,7 +724,23 @@ function SupportSection() {
               <p className="text-sm font-semibold" style={{ color: "hsl(220 9% 80%)" }}>{c.title}</p>
               <p className="text-xs mt-0.5" style={{ color: "hsl(220 9% 36%)" }}>{c.sub}</p>
             </div>
-            <Btn>{c.action}</Btn>
+            {c.href.startsWith("/") ? (
+              <Link
+                href={c.href}
+                className="h-8 px-4 rounded-lg text-xs font-medium inline-flex items-center self-start"
+                style={{ border: "1px solid hsl(220 13% 22%)", color: "hsl(220 9% 58%)" }}
+              >
+                {c.action}
+              </Link>
+            ) : (
+              <a
+                href={c.href}
+                className="h-8 px-4 rounded-lg text-xs font-medium inline-flex items-center self-start"
+                style={{ border: "1px solid hsl(220 13% 22%)", color: "hsl(220 9% 58%)" }}
+              >
+                {c.action}
+              </a>
+            )}
           </div>
         ))}
       </div>
@@ -611,19 +748,18 @@ function SupportSection() {
   );
 }
 
+// ── About ─────────────────────────────────────────────────────────────────────
+
 function AboutSection() {
   const info = [
-    { label: "Version",       value: "1.0.0-beta" },
-    { label: "Build",         value: "2026.06.11" },
-    { label: "Environment",   value: "Local / pre-launch" },
-    { label: "Region",        value: "US East" },
+    { label: "Version",     value: "1.0.0-beta" },
+    { label: "Environment", value: process.env.NODE_ENV === "production" ? "Production" : "Development" },
   ];
 
   const links = [
-    { label: "Terms of Service",   href: "#" },
-    { label: "Privacy Policy",     href: "#" },
-    { label: "Release Notes",      href: "#" },
-    { label: "Status Page",        href: "#" },
+    { label: "Terms of Service", href: "/legal/terms" },
+    { label: "Privacy Policy",   href: "/legal/privacy" },
+    { label: "All legal documents", href: "/legal" },
   ];
 
   return (
@@ -636,16 +772,17 @@ function AboutSection() {
       </Card>
       <Card>
         {links.map((link, i) => (
-          <div
+          <Link
             key={link.label}
-            className="flex items-center justify-between px-5 py-4"
+            href={link.href}
+            className="flex items-center justify-between px-5 py-4 transition-colors"
             style={{ borderBottom: i < links.length - 1 ? "1px solid hsl(220 13% 13%)" : "none" }}
           >
             <span className="text-sm font-medium" style={{ color: "hsl(220 9% 70%)" }}>{link.label}</span>
             <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} style={{ color: "hsl(220 9% 32%)" }}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
             </svg>
-          </div>
+          </Link>
         ))}
       </Card>
     </div>
@@ -685,6 +822,14 @@ function SettingsNavButton({
 
 export default function SettingsPage() {
   const [active, setActive] = useState<SettingsSection>("profile");
+  const [payload, setPayload] = useState<SettingsPayload | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  useEffect(() => {
+    actionGetSettings()
+      .then(setPayload)
+      .catch(() => setLoadFailed(true));
+  }, []);
 
   return (
     <div className="max-w-5xl mx-auto px-8 py-8">
@@ -715,13 +860,25 @@ export default function SettingsPage() {
 
         {/* Content */}
         <div key={active} className="flex-1 min-w-0 animate-rise-in">
-          {active === "profile"       && <ProfileSection />}
-          {active === "account"       && <AccountSection />}
-          {active === "plan"          && <PlanSection />}
-          {active === "notifications" && <NotificationsSection />}
-          {active === "security"      && <SecuritySection />}
-          {active === "support"       && <SupportSection />}
-          {active === "about"         && <AboutSection />}
+          {loadFailed ? (
+            <StorageNotice message="Couldn't load your settings. Refresh the page to try again." />
+          ) : !payload ? (
+            <div className="space-y-4">
+              {[...Array(3)].map((_, i) => (
+                <div key={i} className="h-24 rounded-xl" style={{ backgroundColor: "hsl(220 13% 10%)" }} />
+              ))}
+            </div>
+          ) : (
+            <>
+              {active === "profile"       && <ProfileSection payload={payload} />}
+              {active === "account"       && <AccountSection payload={payload} />}
+              {active === "plan"          && <PlanSection payload={payload} />}
+              {active === "notifications" && <NotificationsSection payload={payload} />}
+              {active === "security"      && <SecuritySection />}
+              {active === "support"       && <SupportSection />}
+              {active === "about"         && <AboutSection />}
+            </>
+          )}
         </div>
       </div>
     </div>

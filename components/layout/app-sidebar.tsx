@@ -71,6 +71,30 @@ function IconSettings() {
     </svg>
   );
 }
+function IconTasks() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5">
+      <path d="M2 3.5l1 1 2-2M2 7.5l1 1 2-2M2 11.5l1 1 2-2M7.5 4h5M7.5 8h5M7.5 12h5" />
+    </svg>
+  );
+}
+function IconCustomers() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5">
+      <circle cx="5" cy="4.5" r="2.2" />
+      <path d="M1.5 12.5c0-2.2 1.6-3.7 3.5-3.7s3.5 1.5 3.5 3.7" />
+      <path d="M9.5 2.6a2.2 2.2 0 010 3.8M10.4 8.9c1.3.5 2.1 1.8 2.1 3.6" />
+    </svg>
+  );
+}
+function IconUsage() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5">
+      <path d="M7 7V1.5A5.5 5.5 0 1112.5 7H7z" />
+      <path d="M5 3A5.5 5.5 0 107 12.8" opacity="0.5" />
+    </svg>
+  );
+}
 
 // ── Nav item ──────────────────────────────────────────────────────────────────
 
@@ -106,7 +130,15 @@ function NavItem({
 
 // ── Main sidebar ──────────────────────────────────────────────────────────────
 
-export function AppSidebar({ workspaces }: { workspaces: HistoryRecord[] }) {
+export function AppSidebar({
+  workspaces,
+  userEmail,
+  planLabel,
+}: {
+  workspaces: HistoryRecord[];
+  userEmail: string | null;
+  planLabel: string;
+}) {
   return (
     <aside
       className="flex flex-col h-screen sticky top-0 shrink-0 overflow-hidden"
@@ -156,6 +188,8 @@ export function AppSidebar({ workspaces }: { workspaces: HistoryRecord[] }) {
         <NavItem href="/dashboard/projects"     icon={<IconProjects />}   label="Projects"            />
         <NavItem href="/dashboard/generate"     icon={<IconBizGen />}     label="Business Gen"        />
         <NavItem href="/dashboard/deployments"  icon={<IconDeploy />}     label="Deployments"         />
+        <NavItem href="/dashboard/tasks"        icon={<IconTasks />}      label="Tasks"               />
+        <NavItem href="/dashboard/leads"        icon={<IconCustomers />}  label="Customers"           />
         <NavItem href="/dashboard/integrations" icon={<IconInteg />}      label="Integrations"        />
         <NavItem href="/dashboard/analytics"    icon={<IconAnalytics />}  label="Analytics"           />
 
@@ -175,14 +209,16 @@ export function AppSidebar({ workspaces }: { workspaces: HistoryRecord[] }) {
           Account
         </p>
 
+        <NavItem href="/dashboard/usage"    icon={<IconUsage />}    label="Usage"    />
         <NavItem href="/dashboard/settings" icon={<IconSettings />} label="Settings" />
       </div>
 
-      {/* User footer */}
+      {/* User footer — real session identity + plan */}
       <div style={{ borderTop: "1px solid rgba(255,255,255,0.06)", padding: "12px 10px" }}>
-        <div
+        <Link
+          href="/dashboard/settings"
           className="flex items-center gap-[9px] px-2 py-[7px] rounded-[6px] cursor-pointer transition-colors"
-          style={{ color: "#fafafa" }}
+          style={{ color: "#fafafa", textDecoration: "none" }}
         >
           <div
             className="shrink-0 flex items-center justify-center rounded-full"
@@ -195,15 +231,15 @@ export function AppSidebar({ workspaces }: { workspaces: HistoryRecord[] }) {
               color: "white",
             }}
           >
-            U
+            {(userEmail?.[0] ?? "?").toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
             <div style={{ fontSize: 12.5, fontWeight: 500, color: "#fafafa", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              Your workspace
+              {userEmail ?? "Not signed in"}
             </div>
-            <div style={{ fontSize: 11, color: "#52525b" }}>Free plan</div>
+            <div style={{ fontSize: 11, color: "#52525b" }}>{planLabel}</div>
           </div>
-        </div>
+        </Link>
       </div>
     </aside>
   );
