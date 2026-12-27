@@ -25,7 +25,7 @@ type AuthState = { kind: 'checking' } | { kind: 'out' } | { kind: 'in'; session:
 
 export function AppShell() {
   const [auth, setAuth] = useState<AuthState>({ kind: 'checking' });
-  const { status, error, tab, load, reset } = useLife();
+  const { load, reset } = useLife();
 
   useEffect(() => {
     let db;
@@ -69,16 +69,24 @@ export function AppShell() {
   if (auth.kind === 'out') return <SignIn />;
 
   const name = (auth.session.user.user_metadata as { name?: string } | undefined)?.name ?? null;
+  return (
+    <Dashboard
+      name={name}
+      email={auth.session.user.email ?? ''}
+      onSignOut={async () => {
+        const { error: e } = await supabase().auth.signOut();
+        if (e) toast.error(e.message);
+      }}
+    />
+  );
+}
 
+/** The signed-in app. Separate from auth so the preview harness can render the exact same screens. */
+export function Dashboard({ name, email, onSignOut }: { name: string | null; email: string; onSignOut: () => void }) {
+  const { status, error, tab, load } = useLife();
   return (
     <div className="relative z-[1] mx-auto min-h-dvh max-w-[520px] px-4 pb-[calc(env(safe-area-inset-bottom)+96px)] pt-[calc(env(safe-area-inset-top)+10px)]">
-      <Header
-        onSignOut={async () => {
-          const { error: e } = await supabase().auth.signOut();
-          if (e) toast.error(e.message);
-        }}
-        email={auth.session.user.email ?? ''}
-      />
+      <Header onSignOut={onSignOut} email={email} />
       {status === 'error' ? (
         <div className="panel mt-6 p-5">
           <p className="mb-3 text-[14px] text-mute">{error}</p>

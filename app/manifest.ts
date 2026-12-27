@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'Life, habits, food and focus. One place.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#fafaf8',
-    theme_color: '#fafaf8',
+    background_color: '#fdfdfc',
+    theme_color: '#fdfdfc',
     orientation: 'portrait',
     icons: [
       { src: '/icons/192', sizes: '192x192', type: 'image/png' },
