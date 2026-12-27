@@ -37,8 +37,10 @@ export function Header() {
         </button>
         <button aria-label="Settings" onClick={() => open('settings')} className={iconBtn}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-            <circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.4" />
-            <path d="M8 1.8v1.6M8 12.6v1.6M2.6 4.9l1.4.8M12 10.3l1.4.8M2.6 11.1l1.4-.8M12 5.7l1.4-.8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+            {/* Sliders, so it can't be mistaken for the sun on the theme switch */}
+            <path d="M2.5 4.5h11M2.5 11.5h11" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+            <circle cx="5.5" cy="4.5" r="1.7" fill="rgb(var(--surface))" stroke="currentColor" strokeWidth="1.4" />
+            <circle cx="10.5" cy="11.5" r="1.7" fill="rgb(var(--surface))" stroke="currentColor" strokeWidth="1.4" />
           </svg>
         </button>
       </div>
