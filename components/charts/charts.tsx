@@ -74,8 +74,9 @@ export function AreaLine({ values, height = 110, band, dark = false, labels }: {
   );
 }
 
-export function Bars({ values, target, height = 90, highlightLast = true }: { values: (number | null)[]; target?: number; height?: number; highlightLast?: boolean }) {
+export function Bars({ values, target, height = 90, highlightLast = true, dark = false }: { values: (number | null)[]; target?: number; height?: number; highlightLast?: boolean; dark?: boolean }) {
   const H = height;
+  const base = dark ? '#ffffff' : '#111110';
   const [, hi] = extent(values, target ? [target] : []);
   const n = Math.max(1, values.length);
   const bw = W / n;
@@ -92,8 +93,8 @@ export function Bars({ values, target, height = 90, highlightLast = true }: { va
             y={H - h}
             height={h}
             rx={Math.min(4, bw * 0.3)}
-            fill={v === null ? '#111110' : last ? '#3b82f6' : '#111110'}
-            fillOpacity={v === null ? 0.07 : last ? 1 : target && v >= target ? 0.9 : 0.35}
+            fill={v !== null && last ? '#3b82f6' : base}
+            fillOpacity={v === null ? (dark ? 0.1 : 0.07) : last ? 1 : target && v >= target ? 0.9 : 0.35}
           />
         );
       })}
@@ -154,11 +155,11 @@ export function Heatmap({ days, value }: { days: string[]; value: (day: string) 
 }
 
 /** Thin progress bar with an optional target tick. */
-export function Meter({ value, max, tick }: { value: number | null; max: number; tick?: number }) {
+export function Meter({ value, max, tick, dark = false }: { value: number | null; max: number; tick?: number; dark?: boolean }) {
   const p = value === null ? 0 : Math.min(1, value / max);
   return (
-    <div className="relative h-1.5 w-full rounded-full bg-black/[.06]">
-      <div className="ink absolute inset-y-0 left-0 rounded-full" style={{ width: `${p * 100}%`, transition: 'width 500ms cubic-bezier(.2,.8,.2,1)' }} />
+    <div className={`relative h-1.5 w-full rounded-full ${dark ? 'bg-white/10' : 'bg-black/[.06]'}`}>
+      <div className={`absolute inset-y-0 left-0 rounded-full ${dark ? 'bg-white' : 'ink'}`} style={{ width: `${p * 100}%`, transition: 'width 500ms cubic-bezier(.2,.8,.2,1)' }} />
       {tick !== undefined && <div className="absolute -top-1 h-3.5 w-px bg-neuron" style={{ left: `${Math.min(100, (tick / max) * 100)}%` }} />}
     </div>
   );

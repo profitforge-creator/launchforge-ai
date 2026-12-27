@@ -96,7 +96,7 @@ export class LifeBrainCanvas {
     const y1 = p[1] * cp - z1 * sp;
     const z2 = p[1] * sp + z1 * cp;
     const dist = 4.4;
-    const s = (Math.min(w, h) * 0.95) / (dist - z2);
+    const s = (Math.min(w, h) * 1.45) / (dist - z2);
     return [w / 2 + x1 * s, h / 2 - (y1 + 0.08) * s, s];
   }
 
@@ -117,7 +117,7 @@ export class LifeBrainCanvas {
     ctx.globalCompositeOperation = 'lighter';
     ctx.strokeStyle = this.hue;
     ctx.lineWidth = 0.7 * this.dpr;
-    ctx.globalAlpha = 0.16;
+    ctx.globalAlpha = 0.22;
     for (const f of this.fibres) {
       ctx.beginPath();
       f.forEach((p, i) => {
@@ -130,8 +130,8 @@ export class LifeBrainCanvas {
     ctx.fillStyle = this.hue;
     for (const s of this.shell) {
       const [x, y, sc] = this.project(s.p, w, h);
-      ctx.globalAlpha = 0.18 + 0.5 * s.b * (0.85 + 0.15 * Math.sin(this.t * 0.7 + s.p[0] * 9));
-      const r = Math.max(0.6, sc * 0.004);
+      ctx.globalAlpha = 0.28 + 0.6 * s.b * (0.85 + 0.15 * Math.sin(this.t * 0.7 + s.p[0] * 9));
+      const r = Math.max(0.8 * this.dpr, sc * 0.005);
       ctx.fillRect(x - r / 2, y - r / 2, r, r);
     }
     for (const [a, b] of this.edges) {

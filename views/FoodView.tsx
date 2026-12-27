@@ -32,7 +32,7 @@ export function FoodView() {
           <div>
             <span className="label">Protein today</span>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="num text-[40px] leading-none">{protein ?? '—'}</span>
+              <span className={`num text-[40px] leading-none ${protein === null ? 'text-white/30' : ''}`}>{protein ?? '—'}</span>
               <span className="text-[13px] text-white/50">/ 160–180g</span>
             </div>
           </div>
@@ -40,13 +40,13 @@ export function FoodView() {
             Log protein
           </button>
         </div>
-        <div className="mt-4 [&_.ink]:!bg-white [&_.ink]:!bg-none">
-          <Meter value={protein} max={200} tick={PROTEIN_TARGET} />
+        <div className="mt-4">
+          <Meter value={protein} max={200} tick={PROTEIN_TARGET} dark />
         </div>
         <div className="mt-5">
           <span className="label">Last 14 days</span>
-          <div className="mt-2 [&_rect]:!fill-white">
-            <Bars values={series(logs, 'protein_g', days14)} target={PROTEIN_TARGET} height={70} highlightLast={false} />
+          <div className="mt-2">
+            <Bars values={series(logs, 'protein_g', days14)} target={PROTEIN_TARGET} height={70} highlightLast={false} dark />
           </div>
         </div>
       </Panel>

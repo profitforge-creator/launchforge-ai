@@ -93,7 +93,7 @@ export function TodayView({ name }: { name: string | null }) {
         </div>
       </Panel>
 
-      <div className="no-scrollbar -mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1">
+      <div className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-1">
         {DAILY_TARGETS.map((t) => {
           const v = todayLog?.[t.key] ?? null;
           const avg = average(logs.filter((l) => days14.includes(l.log_date)), t.key);
