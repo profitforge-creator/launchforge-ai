@@ -4,7 +4,22 @@ import { useLife } from '@/lib/store';
 import { HABITS, type HabitDef } from '@/lib/plan';
 import { completion, level, totalXp } from '@/lib/metrics';
 import { LOBES, hash, randomInside, rng, type Lobe, type V3 } from '@/components/brain/anatomy';
-import type { BrainNode, LifeBrainScene } from '@/components/brain/scene';
+import type { BrainNode } from '@/components/brain/scene';
+
+interface BrainRenderer {
+  setData: (nodes: BrainNode[], edges: [string, string][]) => void;
+  setHue: (hex: string) => void;
+  dispose: () => void;
+}
+
+function hasWebGL(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') ?? c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
 import { Panel, SectionHead, cx } from '@/components/ui/primitives';
 
 const AREAS: { key: Lobe; label: string }[] = [
@@ -28,7 +43,7 @@ const HUES = ['#4f8dff', '#38bdf8', '#2dd4bf', '#8b5cf6', '#e879f9'];
 export function BrainView() {
   const { today, habits, logs, reviews, projects } = useLife();
   const host = useRef<HTMLDivElement>(null);
-  const scene = useRef<LifeBrainScene | null>(null);
+  const scene = useRef<BrainRenderer | null>(null);
   const [picked, setPicked] = useState<BrainNode | null>(null);
   const [hue, setHue] = useState(HUES[0]!);
   const [failed, setFailed] = useState(false);
@@ -62,16 +77,23 @@ export function BrainView() {
   useEffect(() => {
     if (!host.current) return;
     let disposed = false;
-    import('@/components/brain/scene')
-      .then(({ LifeBrainScene: Scene }) => {
-        if (disposed || !host.current) return;
+    const start = async () => {
+      // WebGL first (full particle brain); a 2D canvas version keeps it alive on devices without it.
+      if (hasWebGL()) {
         try {
-          scene.current = new Scene(host.current, setPicked);
+          const { LifeBrainScene } = await import('@/components/brain/scene');
+          if (disposed || !host.current) return;
+          scene.current = new LifeBrainScene(host.current, setPicked);
+          return;
         } catch {
-          setFailed(true);
+          host.current?.replaceChildren();
         }
-      })
-      .catch(() => setFailed(true));
+      }
+      const { LifeBrainCanvas } = await import('@/components/brain/canvas2d');
+      if (disposed || !host.current) return;
+      scene.current = new LifeBrainCanvas(host.current, setPicked);
+    };
+    start().catch(() => setFailed(true));
     return () => {
       disposed = true;
       scene.current?.dispose();

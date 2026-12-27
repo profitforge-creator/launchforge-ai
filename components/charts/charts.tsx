@@ -115,7 +115,7 @@ export function Ring({ pct, size = 96, stroke = 9, children, dark = false }: { p
     <div className="relative grid place-items-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={dark ? '#fff' : '#111110'} strokeOpacity={0.09} strokeWidth={stroke} />
-        <circle
+        {p > 0 && <circle
           cx={size / 2}
           cy={size / 2}
           r={r}
@@ -125,7 +125,7 @@ export function Ring({ pct, size = 96, stroke = 9, children, dark = false }: { p
           strokeLinecap="round"
           strokeDasharray={`${c * p} ${c}`}
           style={{ transition: 'stroke-dasharray 600ms cubic-bezier(.2,.8,.2,1)' }}
-        />
+        />}
       </svg>
       <div className="absolute inset-0 grid place-items-center">{children}</div>
     </div>

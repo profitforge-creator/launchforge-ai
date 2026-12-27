@@ -101,7 +101,7 @@ export function TodayView({ name }: { name: string | null }) {
             <div key={t.key} className="panel w-[150px] shrink-0 snap-start p-3.5">
               <span className="label">{t.label}</span>
               <div className="mt-1.5 flex items-baseline gap-1">
-                <span className="num text-[24px] leading-none">{fmt(typeof v === 'number' ? v : null, t.unit === 'h' || t.unit === 'L' ? 1 : 0)}</span>
+                <span className={cx('num text-[24px] leading-none', v === null && 'text-faint')}>{fmt(typeof v === 'number' ? v : null, t.unit === 'h' || t.unit === 'L' ? 1 : 0)}</span>
                 <span className="text-[11px] text-faint">{t.unit}</span>
               </div>
               <div className="mt-2">
