@@ -52,6 +52,8 @@ function DailyForm() {
   const [busy, setBusy] = useState(false);
   useEffect(() => setF(existing ?? emptyDaily(day)), [existing, day]);
 
+  // Last weigh-in, so the weight stepper starts there instead of at the minimum.
+  const lastWeight = [...logs].reverse().find((l) => l.weight_lb !== null && l.log_date < day)?.weight_lb ?? undefined;
   const set = <K extends keyof DailyLog>(k: K) => (v: DailyLog[K]) => setF((p) => ({ ...p, [k]: v }));
 
   async function save() {
@@ -70,12 +72,12 @@ function DailyForm() {
       <DayPicker day={day} setDay={setDay} />
       <Panel className="p-5">
         <SectionHead label="Sleep + body" />
-        <Stepper label="Sleep" unit="h" value={f.sleep_hrs} onChange={set('sleep_hrs')} step={0.25} max={24} decimals={2} />
+        <Stepper label="Sleep" unit="h" value={f.sleep_hrs} onChange={set('sleep_hrs')} step={0.25} max={24} decimals={2} start={8} />
         <div className="flex items-center justify-between py-2">
           <span className="text-[14px]">Wake time</span>
           <input type="time" value={f.wake_time?.slice(0, 5) ?? ''} onChange={(e) => set('wake_time')(e.target.value || null)} className="num h-9 rounded-full border hair bg-white px-3 text-[14px] outline-none" aria-label="Wake time" />
         </div>
-        <Stepper label="Weight (3× a week)" unit="lb" value={f.weight_lb} onChange={set('weight_lb')} step={0.2} min={50} max={500} decimals={1} />
+        <Stepper label="Weight (3× a week)" unit="lb" value={f.weight_lb} onChange={set('weight_lb')} step={0.2} min={50} max={500} decimals={1} start={lastWeight} />
       </Panel>
 
       <Panel className="p-5">
@@ -94,8 +96,8 @@ function DailyForm() {
             </button>
           ))}
         </div>
-        <Stepper label="Effort (RPE)" value={f.training_rpe} onChange={set('training_rpe')} min={1} max={10} />
-        <Stepper label="Steps" value={f.steps} onChange={set('steps')} step={1000} max={200000} />
+        <Stepper label="Effort (RPE)" value={f.training_rpe} onChange={set('training_rpe')} min={1} max={10} start={7} />
+        <Stepper label="Steps" value={f.steps} onChange={set('steps')} step={500} max={200000} />
         <Stepper label="Fight micro" unit="min" value={f.fight_micro_min} onChange={set('fight_micro_min')} step={5} max={600} />
         <Stepper label="Morning sunlight" unit="min" value={f.sunlight_min} onChange={set('sunlight_min')} step={2} max={600} />
       </Panel>

@@ -3,11 +3,14 @@ import { cx } from './primitives';
 
 /** Big tap targets: − value + . Typing is still allowed for exact numbers. Empty means "not logged", never 0. */
 export function Stepper({
-  label, value, onChange, step = 1, min = 0, max = 100000, unit, decimals = 0,
+  label, value, onChange, step = 1, min = 0, max = 100000, unit, decimals = 0, start,
 }: {
   label: string; value: number | null; onChange: (v: number | null) => void; step?: number; min?: number; max?: number; unit?: string; decimals?: number;
+  /** Where the first tap lands when nothing is logged yet (e.g. last weigh-in), so − / + never starts from 0 lb. */
+  start?: number;
 }) {
   const bump = (d: number) => {
+    if (value === null && start !== undefined) return onChange(start);
     const base = value ?? 0;
     const next = Math.min(max, Math.max(min, +(base + d).toFixed(decimals)));
     onChange(next);
