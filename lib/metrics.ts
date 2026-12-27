@@ -71,12 +71,12 @@ export function habitTest(habits: HabitCheck[], key: string): DayTest {
   };
 }
 
-export function proteinTest(logs: DailyLog[]): DayTest {
+export function proteinTest(logs: DailyLog[], target = PROTEIN_TARGET): DayTest {
   const byDay = new Map(logs.map((l) => [l.log_date, l.protein_g]));
   return (day) => {
     const v = byDay.get(day);
     if (v === undefined || v === null) return 'unlogged';
-    return v >= PROTEIN_TARGET ? 'hit' : 'miss';
+    return v >= target ? 'hit' : 'miss';
   };
 }
 
@@ -160,8 +160,9 @@ export interface Alert {
 }
 
 /** Pack §9 alerts. Silent during week 1 except the hard SAT deadline. */
-export function alerts(args: { logs: DailyLog[]; habits: HabitCheck[]; reviews: WeeklyReview[]; today: string; inWeekOne: boolean }): Alert[] {
+export function alerts(args: { logs: DailyLog[]; habits: HabitCheck[]; reviews: WeeklyReview[]; today: string; inWeekOne: boolean; proteinFloor?: number }): Alert[] {
   const { logs, habits, reviews, today, inWeekOne } = args;
+  const floor = args.proteinFloor ?? 140;
   const out: Alert[] = [];
   const daysLeft = daysBetween(today, SAT_REGISTER_BY);
   if (daysLeft >= 0 && daysLeft <= 60) out.push({ key: 'sat', tone: daysLeft <= 14 ? 'warn' : 'info', text: `SAT registration closes in ${daysLeft} day${daysLeft === 1 ? '' : 's'} (Feb 19).` });
@@ -169,7 +170,7 @@ export function alerts(args: { logs: DailyLog[]; habits: HabitCheck[]; reviews: 
 
   const byDay = new Map(logs.map((l) => [l.log_date, l]));
   const last3 = lastNDays(addDays(today, -1), 3).map((d) => byDay.get(d));
-  if (last3.every((l) => l?.protein_g != null && l.protein_g < 140)) out.push({ key: 'protein', tone: 'warn', text: 'Protein under 140g three days running.' });
+  if (last3.every((l) => l?.protein_g != null && l.protein_g < floor)) out.push({ key: 'protein', tone: 'warn', text: `Protein under ${floor}g three days running.` });
   if (last3.every((l) => l?.sleep_hrs != null && l.sleep_hrs < 7)) out.push({ key: 'sleep', tone: 'warn', text: 'Sleep under 7h three nights running.' });
 
   const hb = new Map(habits.map((h) => [h.check_date, h.done]));

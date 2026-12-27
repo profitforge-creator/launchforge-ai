@@ -37,12 +37,12 @@ export function AreaLine({ values, height = 110, band, dark = false, labels }: {
     } else cur.push(`${cur.length ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`);
   });
   if (cur.length) segs.push(cur.join(' '));
-  const stroke = dark ? '#f5f5f0' : '#111110';
+  const stroke = 'currentColor';
   const lastIdx = values.map((v, i) => (v === null ? -1 : i)).filter((i) => i >= 0).pop();
   const hasData = lastIdx !== undefined;
   return (
     <div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" style={{ height: H }} preserveAspectRatio="none" aria-hidden>
+      <svg viewBox={`0 0 ${W} ${H}`} className={`block w-full ${dark ? 'text-white' : 'text-ink'}`} style={{ height: H }} preserveAspectRatio="none" aria-hidden>
         <defs>
           <linearGradient id={`g${id}`} x1="0" x2="0" y1="0" y2="1">
             <stop offset="0" stopColor={stroke} stopOpacity={0.14} />
@@ -76,12 +76,12 @@ export function AreaLine({ values, height = 110, band, dark = false, labels }: {
 
 export function Bars({ values, target, height = 90, highlightLast = true, dark = false }: { values: (number | null)[]; target?: number; height?: number; highlightLast?: boolean; dark?: boolean }) {
   const H = height;
-  const base = dark ? '#ffffff' : '#111110';
+  const base = 'currentColor';
   const [, hi] = extent(values, target ? [target] : []);
   const n = Math.max(1, values.length);
   const bw = W / n;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" style={{ height: H }} preserveAspectRatio="none" aria-hidden>
+    <svg viewBox={`0 0 ${W} ${H}`} className={`block w-full ${dark ? 'text-white' : 'text-ink'}`} style={{ height: H }} preserveAspectRatio="none" aria-hidden>
       {values.map((v, i) => {
         const h = v === null ? 3 : Math.max(3, (v / hi) * (H - 6));
         const last = highlightLast && i === n - 1;
@@ -114,14 +114,14 @@ export function Ring({ pct, size = 96, stroke = 9, children, dark = false }: { p
   const p = Math.max(0, Math.min(1, pct));
   return (
     <div className="relative grid place-items-center" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90" aria-hidden>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={dark ? '#fff' : '#111110'} strokeOpacity={0.09} strokeWidth={stroke} />
+      <svg width={size} height={size} className={`-rotate-90 ${dark ? 'text-white' : 'text-ink'}`} aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeOpacity={0.09} strokeWidth={stroke} />
         {p > 0 && <circle
           cx={size / 2}
           cy={size / 2}
           r={r}
           fill="none"
-          stroke={dark ? '#fff' : '#111110'}
+          stroke="currentColor"
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={`${c * p} ${c}`}
@@ -146,7 +146,7 @@ export function Heatmap({ days, value }: { days: string[]; value: (day: string) 
         <div key={i} className="flex flex-1 flex-col gap-[3px]">
           {w.map((d) => {
             const v = value(d);
-            return <div key={d} title={d} className="aspect-square rounded-[4px]" style={{ background: v > 0 ? `rgba(17,17,16,${0.12 + v * 0.88})` : 'rgba(17,17,16,.05)' }} />;
+            return <div key={d} title={d} className="aspect-square rounded-[4px]" style={{ background: v > 0 ? `rgb(var(--ink) / ${0.12 + v * 0.88})` : 'rgb(var(--ink) / .06)' }} />;
           })}
         </div>
       ))}
@@ -158,7 +158,7 @@ export function Heatmap({ days, value }: { days: string[]; value: (day: string) 
 export function Meter({ value, max, tick, dark = false }: { value: number | null; max: number; tick?: number; dark?: boolean }) {
   const p = value === null ? 0 : Math.min(1, value / max);
   return (
-    <div className={`relative h-1.5 w-full rounded-full ${dark ? 'bg-white/10' : 'bg-black/[.06]'}`}>
+    <div className={`relative h-1.5 w-full rounded-full ${dark ? 'bg-white/10' : 'bg-ink/[.06]'}`}>
       <div className={`absolute inset-y-0 left-0 rounded-full ${dark ? 'bg-white' : 'ink'}`} style={{ width: `${p * 100}%`, transition: 'width 500ms cubic-bezier(.2,.8,.2,1)' }} />
       {tick !== undefined && <div className="absolute -top-1 h-3.5 w-px bg-neuron" style={{ left: `${Math.min(100, (tick / max) * 100)}%` }} />}
     </div>

@@ -15,7 +15,7 @@ export function LogView() {
   return (
     <div className="space-y-3">
       <div className="pt-1">
-        <p className="label">Evening log</p>
+        <p className="dossier text-mute">Evening log</p>
         <h1 className="mt-1 font-serif text-[40px] leading-[0.95]">
           Two minutes, <em>honest.</em>
         </h1>
@@ -34,7 +34,7 @@ function DayPicker({ day, setDay }: { day: string; setDay: (d: string) => void }
   return (
     <div className="flex gap-2">
       {opts.map((d, i) => (
-        <button key={d} onClick={() => setDay(d)} className={cx('press h-8 rounded-full px-3.5 text-[12.5px] font-medium', d === day ? 'ink' : 'bg-black/[.05] text-mute')}>
+        <button key={d} onClick={() => setDay(d)} className={cx('press h-8 rounded-full px-3.5 text-[12.5px] font-medium', d === day ? 'ink' : 'bg-ink/[.05] text-mute')}>
           {i === 0 ? 'Today' : i === 1 ? 'Yesterday' : shortDate(d)}
         </button>
       ))}
@@ -75,7 +75,7 @@ function DailyForm() {
         <Stepper label="Sleep" unit="h" value={f.sleep_hrs} onChange={set('sleep_hrs')} step={0.25} max={24} decimals={2} start={8} />
         <div className="flex items-center justify-between py-2">
           <span className="text-[14px]">Wake time</span>
-          <input type="time" value={f.wake_time?.slice(0, 5) ?? ''} onChange={(e) => set('wake_time')(e.target.value || null)} className="num h-9 rounded-full border hair bg-white px-3 text-[14px] outline-none" aria-label="Wake time" />
+          <input type="time" value={f.wake_time?.slice(0, 5) ?? ''} onChange={(e) => set('wake_time')(e.target.value || null)} className="num h-9 rounded-full border hair bg-surface px-3 text-[14px] outline-none" aria-label="Wake time" />
         </div>
         <Stepper label="Weight (3× a week)" unit="lb" value={f.weight_lb} onChange={set('weight_lb')} step={0.2} min={50} max={500} decimals={1} start={lastWeight} />
       </Panel>
@@ -91,7 +91,7 @@ function DailyForm() {
         <SectionHead label="Move" />
         <div className="no-scrollbar -mx-1 mb-1 flex gap-1.5 overflow-x-auto px-1 py-1">
           {TRAINING.map((t) => (
-            <button key={t} onClick={() => set('training_type')(f.training_type === t ? null : t)} className={cx('press h-8 shrink-0 rounded-full px-3 text-[12.5px]', f.training_type === t ? 'ink' : 'bg-black/[.05] text-mute')}>
+            <button key={t} onClick={() => set('training_type')(f.training_type === t ? null : t)} className={cx('press h-8 shrink-0 rounded-full px-3 text-[12.5px]', f.training_type === t ? 'ink' : 'bg-ink/[.05] text-mute')}>
               {t}
             </button>
           ))}
@@ -203,6 +203,9 @@ const WEEKLY_GROUPS: { label: string; fields: { key: NumKey; label: string; unit
   { label: 'Mind', fields: [
     { key: 'chess_elo', label: 'Chess Elo', step: 10 }, { key: 'puzzle_rating', label: 'Puzzle rating', step: 10 }, { key: 'puzzle_accuracy', label: 'Puzzle accuracy', unit: '%', decimals: 1 },
     { key: 'sat_score', label: 'SAT practice', step: 10 }, { key: 'pages_read', label: 'Pages read', step: 10 }, { key: 'missing_work', label: 'Missing assignments' },
+  ] },
+  { label: 'Community', fields: [
+    { key: 'community_members', label: 'Discord members', step: 5 }, { key: 'community_active', label: 'Active this week', step: 5 },
   ] },
   { label: 'Life', fields: [
     { key: 'money_in', label: 'Money in', unit: '$', step: 10, decimals: 2 }, { key: 'money_out', label: 'Money out', unit: '$', step: 10, decimals: 2 },

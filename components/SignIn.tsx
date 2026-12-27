@@ -48,7 +48,7 @@ export function SignIn() {
     }
   }
 
-  const field = 'h-12 w-full rounded-2xl border hair bg-white px-4 text-[15px] outline-none placeholder:text-faint focus:border-black/30';
+  const field = 'h-12 w-full rounded-2xl border hair bg-surface px-4 text-[15px] outline-none placeholder:text-faint focus:border-ink/30';
 
   return (
     <div className="relative z-[1] mx-auto flex min-h-dvh max-w-[420px] flex-col justify-center px-6 py-10">

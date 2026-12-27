@@ -27,8 +27,8 @@ export function Button({ variant = 'ink', className, children, ...rest }: Button
       className={cx(
         'press inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-[14px] font-medium disabled:opacity-40',
         variant === 'ink' && 'ink shadow-[0_10px_24px_-12px_rgba(0,0,0,.6)]',
-        variant === 'ghost' && 'border hair bg-white/80',
-        variant === 'soft' && 'bg-black/[.05]',
+        variant === 'ghost' && 'border hair bg-surface/80',
+        variant === 'soft' && 'bg-ink/[.05]',
         className,
       )}
     >
@@ -39,7 +39,7 @@ export function Button({ variant = 'ink', className, children, ...rest }: Button
 
 export function Segmented<T extends string>({ value, options, onChange, dark = false }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; dark?: boolean }) {
   return (
-    <div role="tablist" className={cx('flex rounded-full p-1', dark ? 'bg-white/10' : 'bg-black/[.05]')}>
+    <div role="tablist" className={cx('flex rounded-full p-1', dark ? 'bg-white/10' : 'bg-ink/[.05]')}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -50,7 +50,7 @@ export function Segmented<T extends string>({ value, options, onChange, dark = f
             onClick={() => onChange(o.value)}
             className={cx(
               'press h-8 flex-1 rounded-full px-3 text-[13px] font-medium',
-              on ? (dark ? 'bg-white text-black' : 'bg-white text-ink shadow-[0_2px_8px_-2px_rgba(0,0,0,.18)]') : dark ? 'text-white/60' : 'text-mute',
+              on ? (dark ? 'bg-white text-black' : 'bg-surface text-ink shadow-[0_2px_8px_-2px_rgba(0,0,0,.18)]') : dark ? 'text-white/60' : 'text-mute',
             )}
           >
             {o.label}
@@ -68,7 +68,7 @@ export function Check({ on, onToggle, label, sub }: { on: boolean; onToggle: () 
       <span
         className={cx(
           'grid h-6 w-6 shrink-0 place-items-center rounded-full border transition-colors',
-          on ? 'ink border-transparent' : 'border-black/15 bg-white shadow-[inset_0_1px_2px_rgba(0,0,0,.06)]',
+          on ? 'ink border-transparent' : 'border-ink/15 bg-surface shadow-[inset_0_1px_2px_rgba(0,0,0,.06)]',
         )}
       >
         {on && (
@@ -90,7 +90,7 @@ export function Pill({ children, tone = 'plain' }: { children: ReactNode; tone?:
     <span
       className={cx(
         'inline-flex h-6 items-center rounded-full px-2.5 text-[11px] font-medium',
-        tone === 'plain' && 'bg-black/[.05] text-mute',
+        tone === 'plain' && 'bg-ink/[.05] text-mute',
         tone === 'up' && 'bg-up/10 text-up',
         tone === 'down' && 'bg-down/10 text-down',
         tone === 'ink' && 'ink',
@@ -119,9 +119,9 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   if (!open || typeof document === 'undefined') return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal aria-label={title}>
-      <button aria-label="Close" className="absolute inset-0 bg-black/25 backdrop-blur-[2px]" onClick={onClose} />
+      <button aria-label="Close" className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
       <div ref={ref} tabIndex={-1} className="glass rise relative max-h-[88dvh] w-full max-w-[520px] overflow-y-auto rounded-t-[28px] px-5 pb-[calc(env(safe-area-inset-bottom)+20px)] pt-3 outline-none">
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-black/15" />
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-ink/15" />
         <h2 className="mb-4 font-serif text-[28px] leading-none">{title}</h2>
         {children}
       </div>

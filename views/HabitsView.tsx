@@ -22,7 +22,7 @@ export function HabitsView() {
   return (
     <div className="space-y-3">
       <div className="pt-1">
-        <p className="label">Little habits</p>
+        <p className="dossier text-mute">Little habits</p>
         <h1 className="mt-1 font-serif text-[40px] leading-[0.95]">
           Every day, <em>small.</em>
         </h1>
@@ -33,7 +33,7 @@ export function HabitsView() {
           const n = byDay.get(d) ?? 0;
           const on = d === day;
           return (
-            <button key={d} onClick={() => setDay(d)} className={cx('press flex flex-1 flex-col items-center gap-1 rounded-2xl py-2', on && 'bg-white shadow-[0_6px_18px_-10px_rgba(0,0,0,.35)]')}>
+            <button key={d} onClick={() => setDay(d)} className={cx('press flex flex-1 flex-col items-center gap-1 rounded-2xl py-2', on && 'bg-surface shadow-[0_6px_18px_-10px_rgba(0,0,0,.35)]')}>
               <span className="text-[10px] uppercase tracking-wider text-mute">{new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'narrow', timeZone: 'UTC' })}</span>
               <Ring pct={n / HABITS.length} size={34} stroke={4}>
                 <span className="num text-[11px]">{Number(d.slice(8))}</span>

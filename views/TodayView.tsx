@@ -2,11 +2,12 @@
 import { useMemo } from 'react';
 import { useLife } from '@/lib/store';
 import { addDays, daysBetween, easternHour, lastNDays, longDate, shortDate, weekdayIndex } from '@/lib/dates';
-import { DAILY_TARGETS, GATES, HABITS, MILLION_CURVE, SAT_DATE, SPLIT } from '@/lib/plan';
-import { alerts, anyHabitTest, average, baseline, currentGate, funnel, habitTest, level, proteinTest, series, streak, totalXp } from '@/lib/metrics';
-import { AreaLine, Meter, Ring, Sparkline } from '@/components/charts/charts';
-import { Button, Panel, Pill, SectionHead, cx } from '@/components/ui/primitives';
-import { ProjectsCard } from './ProjectsCard';
+import { DAILY_TARGETS, HABITS, SAT_DATE, SPLIT } from '@/lib/plan';
+import { alerts, anyHabitTest, average, baseline, habitTest, proteinTest, series, streak, totalXp } from '@/lib/metrics';
+import { useDerived } from '@/lib/useCampaign';
+import { TRACKS, missionDone } from '@/lib/campaign';
+import { AreaLine, Ring, Sparkline } from '@/components/charts/charts';
+import { Button, Panel, SectionHead, cx } from '@/components/ui/primitives';
 
 function greeting(): string {
   const h = easternHour();
@@ -22,14 +23,17 @@ function fmt(v: number | null, decimals = 0): string {
 }
 
 export function TodayView({ name }: { name: string | null }) {
-  const { today, logs, habits, reviews, journal, setTab } = useLife();
+  const { today, logs, habits, reviews, journal, projects, checks, setTab, open, toggleMission } = useLife();
+  const { plan, campaign } = useDerived();
   const days14 = useMemo(() => lastNDays(today, 14), [today]);
   const base = baseline(logs, habits, today);
   const todayLog = logs.find((l) => l.log_date === today);
   const done = habits.find((h) => h.check_date === today)?.done ?? [];
-  const xp = totalXp(habits, logs, reviews);
-  const lvl = level(xp);
-  const warn = alerts({ logs, habits, reviews, today, inWeekOne: base.inWeekOne });
+  const xp = totalXp(habits, logs, reviews) + campaign.missionXp;
+  const cur = campaign.current;
+  const data = { logs, habits, reviews, projects, checks: new Set(checks), proteinFloor: plan.proteinFloor };
+  const openMissions = cur.level.missions.filter((m) => !missionDone(m, data)).slice(0, 3);
+  const warn = alerts({ logs, habits, reviews, today, inWeekOne: base.inWeekOne, proteinFloor: plan.proteinFloor });
   // Last night's journal holds today's top 3.
   const top3 = journal.find((j) => j.entry_date === addDays(today, -1))?.tomorrow_top3 ?? [];
   const split = SPLIT[weekdayIndex(today)]!;
@@ -37,7 +41,7 @@ export function TodayView({ name }: { name: string | null }) {
 
   const streaks = [
     { label: 'Lights out', n: streak(habitTest(habits, 'lights_out_1030'), today) },
-    { label: 'Protein', n: streak(proteinTest(logs), today) },
+    { label: 'Protein', n: streak(proteinTest(logs, plan.protein.min), today) },
     { label: 'Shipped', n: streak(anyHabitTest(habits, ['shipped', 'posted']), today) },
     { label: 'Chess', n: streak(habitTest(habits, 'chess'), today) },
     { label: 'Phone down', n: streak(habitTest(habits, 'phone_down_930'), today) },
@@ -46,7 +50,7 @@ export function TodayView({ name }: { name: string | null }) {
   return (
     <div className="space-y-3">
       <div className="pb-2 pt-1">
-        <p className="label">{longDate(today)}</p>
+        <p className="dossier text-mute">{longDate(today)}</p>
         <h1 className="mt-1 font-serif text-[44px] leading-[0.95] tracking-tight">
           {greeting()}
           {name ? (
@@ -62,36 +66,42 @@ export function TodayView({ name }: { name: string | null }) {
       <Panel ink className="overflow-hidden p-5">
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0">
-            <span className="label">{base.startedOn ? (base.inWeekOne ? `Week 1 · day ${base.dayNumber} of 7` : `Day ${base.dayNumber}`) : 'Week 1 starts today'}</span>
-            <p className="mt-2 text-[15px] leading-snug text-white/85">
-              {base.inWeekOne
-                ? 'Measuring only. No targets judged until 7 honest days are in.'
-                : 'Targets now come from your own week-1 numbers.'}
+            <span className="dossier text-white/50">
+              Level {String(cur.level.n).padStart(2, '0')} · {cur.level.codename}
+            </span>
+            <p className="mt-1 font-serif text-[30px] leading-none">{cur.level.name}</p>
+            <p className="mt-2 text-[13px] leading-snug text-white/70">
+              {base.startedOn ? (base.inWeekOne ? `Week 1 · day ${base.dayNumber} of 7. Measuring only.` : `Day ${base.dayNumber}. Targets come from your own numbers.`) : 'Week 1 starts with your first log. Measuring only.'}
             </p>
-            <div className="mt-4 flex items-center gap-3">
-              <span className="num text-[12px] text-white/60">LVL {lvl.level}</span>
-              <div className="h-1 flex-1 rounded-full bg-white/10">
-                <div className="h-full rounded-full bg-white" style={{ width: `${lvl.pct * 100}%` }} />
-              </div>
-              <span className="num text-[12px] text-white/60">{lvl.into}/1000</span>
-            </div>
+            <p className="num mt-3 text-[11px] text-white/45">{xp.toLocaleString()} XP · {cur.done}/{cur.level.required} missions</p>
           </div>
-          <Ring pct={done.length / HABITS.length} dark size={92}>
+          <Ring pct={done.length / HABITS.length} dark size={88}>
             <div className="text-center">
               <div className="num text-[22px] leading-none">{done.length}</div>
-              <div className="mt-1 text-[10px] text-white/55">of {HABITS.length}</div>
+              <div className="mt-1 text-[9.5px] text-white/50">of {HABITS.length} habits</div>
             </div>
           </Ring>
         </div>
         <div className="mt-5 flex gap-2">
-          <Button className="flex-1 !bg-white !bg-none !text-black" onClick={() => setTab('log')}>
+          <Button className="flex-1 !bg-white !bg-none !text-black" onClick={() => open('log')}>
             {todayLog ? 'Update today’s log' : 'Log today · under 2 min'}
           </Button>
-          <Button variant="soft" className="!bg-white/10 !text-white" onClick={() => setTab('habits')}>
+          <Button variant="soft" className="!bg-white/10 !text-white" onClick={() => open('habits')}>
             Habits
           </Button>
         </div>
       </Panel>
+
+      {!plan.ready && (
+        <Panel className="p-4">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-[13.5px] leading-snug">Weigh in once and your protein, calories and water are set from your weight.</p>
+            <Button variant="ghost" className="shrink-0" onClick={() => setTab('body')}>
+              Weigh in
+            </Button>
+          </div>
+        </Panel>
+      )}
 
       <div className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-1">
         {DAILY_TARGETS.map((t) => {
@@ -147,14 +157,47 @@ export function TodayView({ name }: { name: string | null }) {
               ))}
             </ol>
           ) : (
-            <button onClick={() => setTab('log')} className="press mt-2 text-left text-[12.5px] leading-snug text-mute">
+            <button onClick={() => open('log')} className="press mt-2 text-left text-[12.5px] leading-snug text-mute">
               Write tonight’s top 3 for tomorrow in the journal →
             </button>
           )}
         </Panel>
       </div>
 
-      <ProjectsCard />
+      <Panel className="p-5">
+        <SectionHead
+          label={`Next missions · level ${cur.level.n}`}
+          right={
+            <button className="press text-[12.5px] font-medium" onClick={() => setTab('levels')}>
+              All levels →
+            </button>
+          }
+        />
+        {openMissions.length === 0 ? (
+          <p className="text-[13px] text-mute">Every mission on this level is done. The next level opens once it clears.</p>
+        ) : (
+          <ul className="divide-y divide-ink/[.07]">
+            {openMissions.map((m) => {
+              const pr = m.measure?.(data);
+              return (
+                <li key={m.key} className="flex items-center gap-3 py-2.5">
+                  <span className="dossier shrink-0 rounded-md border hair px-1.5 py-0.5 text-mute">{TRACKS[m.track].code}</span>
+                  <span className="min-w-0 flex-1 text-[13.5px] leading-snug">{m.title}</span>
+                  {pr ? (
+                    <span className="num text-[11px] text-mute">
+                      {pr.value.toLocaleString()}/{pr.target.toLocaleString()}
+                    </span>
+                  ) : (
+                    <button onClick={() => void toggleMission(m.key)} className="press rounded-full border hair px-2.5 py-1 text-[11.5px]">
+                      Done
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Panel>
 
       <Panel className="p-5">
         <SectionHead label="Detox · screen time" right={<span className="num text-[11px] text-faint">14 days</span>} />
@@ -174,7 +217,6 @@ export function TodayView({ name }: { name: string | null }) {
         <AreaLine values={series(logs, 'sleep_hrs', days14)} band={base.inWeekOne ? undefined : [7.5, 8.5]} labels={[shortDate(days14[0]!), 'today']} />
       </Panel>
 
-      <MoneyCard />
 
       <Panel className="p-5">
         <div className="flex items-center justify-between">
@@ -189,64 +231,5 @@ export function TodayView({ name }: { name: string | null }) {
         </div>
       </Panel>
     </div>
-  );
-}
-
-function MoneyCard() {
-  const { reviews } = useLife();
-  const gate = currentGate(reviews);
-  const latest = [...reviews].sort((a, b) => b.week_start.localeCompare(a.week_start))[0];
-  const { steps, zeroStep } = funnel(latest);
-  const mrr = latest?.mrr ?? null;
-  const maxFunnel = Math.max(1, ...steps.map((s) => s.value ?? 0));
-  return (
-    <Panel className="p-5">
-      <SectionHead label="Money gates" right={<Pill tone="ink">Gate {gate}</Pill>} />
-      <ol className="space-y-2">
-        {GATES.map((g) => (
-          <li key={g.n} className="flex items-center gap-3">
-            <span className={cx('num grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px]', g.n < gate ? 'ink' : g.n === gate ? 'border border-black/70' : 'bg-black/[.05] text-faint')}>{g.n}</span>
-            <span className={cx('text-[13.5px]', g.n > gate && 'text-faint', g.n === gate && 'font-medium')}>{g.label}</span>
-          </li>
-        ))}
-      </ol>
-
-      <div className="mt-5 border-t hair pt-4">
-        <div className="mb-2 flex items-baseline justify-between">
-          <span className="label">$1M curve · monthly</span>
-          <span className="num text-[12px] text-mute">MRR {mrr === null ? '—' : `$${mrr.toLocaleString()}`}</span>
-        </div>
-        <div className="space-y-1.5">
-          {MILLION_CURVE.map((m, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <span className="num w-7 text-[10.5px] text-faint">M{i + 1}</span>
-              <div className="flex-1">
-                <Meter value={mrr} max={m} />
-              </div>
-              <span className="num w-14 text-right text-[10.5px] text-mute">${(m / 1000).toFixed(0)}k</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="mt-5 border-t hair pt-4">
-        <span className="label">Funnel · last weekly review</span>
-        {latest ? (
-          <div className="mt-3 grid grid-cols-4 gap-2">
-            {steps.map((s) => (
-              <div key={s.key}>
-                <div className="flex h-16 items-end">
-                  <div className={cx('w-full rounded-md', s.key === zeroStep?.key ? 'bg-down/80' : 'ink')} style={{ height: `${Math.max(4, ((s.value ?? 0) / maxFunnel) * 100)}%` }} />
-                </div>
-                <div className="num mt-1 text-[13px]">{s.value === null ? '—' : s.value.toLocaleString()}</div>
-                <div className="text-[10px] text-mute">{s.label}</div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-2 text-[12.5px] text-mute">Fill in your first Sunday review to see views → signups → paying.</p>
-        )}
-      </div>
-    </Panel>
   );
 }

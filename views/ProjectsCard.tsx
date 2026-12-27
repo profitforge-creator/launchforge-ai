@@ -8,9 +8,10 @@ import { TextField } from '@/components/ui/fields';
 /** What he told us he's working on (Dec 26 ask). Offered as one tap, never inserted without it. */
 const STARTERS: { name: string; track: ProjectTrack; next_step: string | null; status: ProjectStatus }[] = [
   { name: 'DevMint', track: 'business', status: 'blocked', next_step: 'Run ads, then turn on payments' },
+  { name: 'Sirius', track: 'app', status: 'active', next_step: null },
   { name: 'Survive Your Anime', track: 'game', status: 'active', next_step: null },
   { name: 'New game track', track: 'game', status: 'active', next_step: null },
-  { name: 'Sirius', track: 'app', status: 'active', next_step: null },
+  { name: 'Discord community', track: 'community', status: 'active', next_step: null },
 ];
 
 const STATUS_TONE: Record<ProjectStatus, 'up' | 'down' | 'plain' | 'blue'> = { active: 'up', blocked: 'down', paused: 'plain', shipped: 'blue' };
@@ -18,18 +19,20 @@ const TRACKS: { value: ProjectTrack; label: string }[] = [
   { value: 'business', label: 'Business' },
   { value: 'game', label: 'Game' },
   { value: 'app', label: 'App' },
-  { value: 'school', label: 'School' },
+  { value: 'community', label: 'Community' },
 ];
 
-export function ProjectsCard() {
-  const { projects, saveProject, removeProject } = useLife();
+export function ProjectsCard({ tracks, label = 'Working on', bare = false }: { tracks?: ProjectTrack[]; label?: string; bare?: boolean }) {
+  const { projects: all, saveProject, removeProject } = useLife();
+  const projects = tracks ? all.filter((p) => tracks.includes(p.track)) : all;
+  const starters = tracks ? STARTERS.filter((s) => tracks.includes(s.track)) : STARTERS;
   const [editing, setEditing] = useState<Project | 'new' | null>(null);
   const [adding, setAdding] = useState(false);
 
   return (
-    <Panel className="p-5">
+    <Wrap bare={bare}>
       <SectionHead
-        label="Working on"
+        label={label}
         right={
           projects.length > 0 && (
             <button className="press text-[13px] font-medium" onClick={() => setEditing('new')}>
@@ -41,19 +44,19 @@ export function ProjectsCard() {
       {projects.length === 0 ? (
         <Empty
           title="Nothing here yet"
-          body="Add what you’re building so every morning starts with it. These are the ones you mentioned."
+          body={starters.length ? `You mentioned ${starters.map((s) => s.name).join(', ')}.` : 'Add what you’re building here.'}
           action={
             <div className="mt-2 flex flex-wrap gap-2">
-              <Button
+              {starters.length > 0 && <Button
                 disabled={adding}
                 onClick={async () => {
                   setAdding(true);
-                  for (const s of STARTERS) await saveProject(s);
+                  for (const s of starters) await saveProject(s);
                   setAdding(false);
                 }}
               >
-                {adding ? 'Adding…' : 'Add all four'}
-              </Button>
+                {adding ? 'Adding…' : starters.length === 1 ? `Add ${starters[0]!.name}` : `Add these ${starters.length}`}
+              </Button>}
               <Button variant="ghost" onClick={() => setEditing('new')}>
                 Add my own
               </Button>
@@ -61,7 +64,7 @@ export function ProjectsCard() {
           }
         />
       ) : (
-        <ul className="divide-y divide-black/[.06]">
+        <ul className="divide-y divide-ink/[.07]">
           {projects.map((p) => (
             <li key={p.id}>
               <button onClick={() => setEditing(p)} className="press flex w-full items-start justify-between gap-3 py-3 text-left">
@@ -89,8 +92,12 @@ export function ProjectsCard() {
           }}
         />
       )}
-    </Panel>
+    </Wrap>
   );
+}
+
+function Wrap({ bare, children }: { bare: boolean; children: React.ReactNode }) {
+  return bare ? <div className="mt-4 border-t hair pt-4">{children}</div> : <Panel className="p-5">{children}</Panel>;
 }
 
 function ProjectSheet({ project, onClose, onSave, onDelete }: {

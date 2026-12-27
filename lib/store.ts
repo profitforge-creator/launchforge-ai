@@ -3,22 +3,34 @@ import { create } from 'zustand';
 import { toast } from 'sonner';
 import { addDays, isoDay, weekStart } from './dates';
 import * as api from './data/api';
-import { emptyDaily, type DailyLog, type GroceryWeek, type HabitCheck, type JournalEntry, type Project, type WeeklyReview } from './types';
+import { DEFAULT_PROFILE, emptyDaily, type DailyLog, type GroceryWeek, type HabitCheck, type Idea, type JournalEntry, type Profile, type Project, type WeeklyReview } from './types';
 
-export type Tab = 'today' | 'log' | 'habits' | 'food' | 'brain';
+export type Tab = 'home' | 'ops' | 'levels' | 'body' | 'brain';
+/** Screens pushed over the tabs, with a back button. */
+export type Screen = 'log' | 'habits' | 'settings' | null;
 
 interface LifeState {
   status: 'idle' | 'loading' | 'ready' | 'error';
   error: string | null;
   today: string;
   tab: Tab;
+  screen: Screen;
   logs: DailyLog[];
   habits: HabitCheck[];
   reviews: WeeklyReview[];
   journal: JournalEntry[];
   projects: Project[];
   grocery: GroceryWeek | null;
+  profile: Profile;
+  checks: string[];
+  ideas: Idea[];
   setTab: (t: Tab) => void;
+  open: (s: Screen) => void;
+  saveProfile: (p: Partial<Profile>) => Promise<boolean>;
+  weighIn: (lb: number) => Promise<boolean>;
+  toggleMission: (key: string) => Promise<void>;
+  saveIdea: (input: api.IdeaInput, id?: string) => Promise<boolean>;
+  removeIdea: (id: string) => Promise<void>;
   load: () => Promise<void>;
   reset: () => void;
   saveDaily: (log: DailyLog) => Promise<boolean>;
@@ -46,15 +58,20 @@ export const useLife = create<LifeState>((set, get) => ({
   status: 'idle',
   error: null,
   today: isoDay(),
-  tab: 'today',
+  tab: 'home',
+  screen: null,
   logs: [],
   habits: [],
   reviews: [],
   journal: [],
   projects: [],
   grocery: null,
+  profile: DEFAULT_PROFILE,
+  checks: [],
+  ideas: [],
 
-  setTab: (tab) => set({ tab }),
+  setTab: (tab) => set({ tab, screen: null }),
+  open: (screen) => set({ screen }),
 
   load: async () => {
     const today = isoDay();
@@ -67,7 +84,7 @@ export const useLife = create<LifeState>((set, get) => ({
     }
   },
 
-  reset: () => set({ status: 'idle', logs: [], habits: [], reviews: [], journal: [], projects: [], grocery: null, tab: 'today' }),
+  reset: () => set({ status: 'idle', logs: [], habits: [], reviews: [], journal: [], projects: [], grocery: null, profile: DEFAULT_PROFILE, checks: [], ideas: [], tab: 'home', screen: null }),
 
   saveDaily: async (log) => {
     try {
@@ -167,6 +184,63 @@ export const useLife = create<LifeState>((set, get) => ({
       set({ logs: upsertBy(get().logs, saved, 'log_date') });
     } catch (e) {
       set({ logs: prev });
+      toast.error(message(e));
+    }
+  },
+
+  // Optimistic so theme/background changes apply instantly; rolled back if the save fails.
+  saveProfile: async (patch) => {
+    const prev = get().profile;
+    const next = { ...prev, ...patch };
+    set({ profile: next });
+    try {
+      set({ profile: await api.saveProfile(next) });
+      return true;
+    } catch (e) {
+      set({ profile: prev });
+      toast.error(message(e));
+      return false;
+    }
+  },
+
+  weighIn: async (lb) => {
+    const day = get().today;
+    const log = get().logs.find((l) => l.log_date === day) ?? emptyDaily(day);
+    const ok = await get().saveDaily({ ...log, weight_lb: lb });
+    if (ok) await get().saveProfile({ weight_lb: lb });
+    return ok;
+  },
+
+  toggleMission: async (key) => {
+    const prev = get().checks;
+    const done = !prev.includes(key);
+    set({ checks: done ? [...prev, key] : prev.filter((k) => k !== key) });
+    try {
+      await api.setMission(key, done);
+    } catch (e) {
+      set({ checks: prev });
+      toast.error(message(e));
+    }
+  },
+
+  saveIdea: async (input, id) => {
+    try {
+      const saved = await api.upsertIdea(input, id);
+      set({ ideas: [saved, ...get().ideas.filter((i) => i.id !== saved.id)] });
+      return true;
+    } catch (e) {
+      toast.error(message(e));
+      return false;
+    }
+  },
+
+  removeIdea: async (id) => {
+    const prev = get().ideas;
+    set({ ideas: prev.filter((i) => i.id !== id) });
+    try {
+      await api.deleteIdea(id);
+    } catch (e) {
+      set({ ideas: prev });
       toast.error(message(e));
     }
   },

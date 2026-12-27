@@ -1,29 +1,47 @@
 'use client';
-import { useState } from 'react';
+import { useLife } from '@/lib/store';
 import { Wordmark } from './Logo';
-import { Button, Sheet } from './ui/primitives';
 
-export function Header({ email, onSignOut }: { email: string; onSignOut: () => void }) {
-  const [open, setOpen] = useState(false);
+const iconBtn = 'press grid h-9 w-9 place-items-center rounded-full border hair bg-surface/80 backdrop-blur';
+
+export function Header() {
+  const { screen, open, profile, saveProfile } = useLife();
   return (
     <header className="relative z-[2] mb-4 flex h-11 items-center justify-between">
-      <Wordmark />
-      <button aria-label="Account" onClick={() => setOpen(true)} className="press grid h-9 w-9 place-items-center rounded-full border hair bg-white/80">
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-          <circle cx="8" cy="5.5" r="2.8" fill="none" stroke="currentColor" strokeWidth="1.4" />
-          <path d="M2.8 14c.8-2.6 2.9-4 5.2-4s4.4 1.4 5.2 4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        </svg>
-      </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title="Account">
-        <p className="mb-1 text-[13px] text-mute">Signed in as</p>
-        <p className="mb-5 truncate text-[15px]">{email}</p>
-        <p className="mb-5 text-[12.5px] leading-relaxed text-mute">
-          Your logs are stored in your own database and locked to this account. Add Apex to your Home Screen from Safari’s Share menu to use it like an app.
-        </p>
-        <Button variant="ghost" className="w-full" onClick={onSignOut}>
-          Sign out
-        </Button>
-      </Sheet>
+      {screen ? (
+        <button onClick={() => open(null)} className="press flex items-center gap-1.5 text-[14px] font-medium" aria-label="Back">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+            <path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Back
+        </button>
+      ) : (
+        <Wordmark />
+      )}
+      <div className="flex gap-2">
+        <button
+          aria-label={profile.theme === 'cave' ? 'Switch to white' : 'Switch to black'}
+          onClick={() => void saveProfile({ theme: profile.theme === 'cave' ? 'wayne' : 'cave' })}
+          className={iconBtn}
+        >
+          {profile.theme === 'cave' ? (
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+              <circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" strokeWidth="1.4" />
+              <path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+            </svg>
+          ) : (
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+              <path d="M13 9.6A5.5 5.5 0 0 1 6.4 3a5.5 5.5 0 1 0 6.6 6.6z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+            </svg>
+          )}
+        </button>
+        <button aria-label="Settings" onClick={() => open('settings')} className={iconBtn}>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+            <circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.4" />
+            <path d="M8 1.8v1.6M8 12.6v1.6M2.6 4.9l1.4.8M12 10.3l1.4.8M2.6 11.1l1.4-.8M12 5.7l1.4-.8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
     </header>
   );
 }

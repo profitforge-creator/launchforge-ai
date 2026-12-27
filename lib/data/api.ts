@@ -1,7 +1,7 @@
 'use client';
 import { supabase } from '../supabase/client';
-import type { DailyLog, GroceryWeek, HabitCheck, JournalEntry, Project, WeeklyReview } from '../types';
-import { dailySchema, firstIssue, journalSchema, projectSchema, weeklySchema } from './schemas';
+import { DEFAULT_PROFILE, type DailyLog, type GroceryWeek, type HabitCheck, type Idea, type JournalEntry, type Profile, type Project, type WeeklyReview } from '../types';
+import { dailySchema, firstIssue, ideaSchema, journalSchema, profileSchema, projectSchema, weeklySchema } from './schemas';
 import type { z } from 'zod';
 
 export class DataError extends Error {}
@@ -9,6 +9,8 @@ export class DataError extends Error {}
 function fail(action: string, message: string): never {
   throw new DataError(`${action}: ${message}`);
 }
+
+const PROFILE_COLS = 'display_name,height_in,weight_lb,goal,theme,background,background_path,texture,dim';
 
 const DAILY_COLS =
   'log_date,sleep_hrs,wake_time,weight_lb,protein_g,calories,water_l,steps,deep_work_hrs,posts_shipped,user_convos,chess_min,puzzles_correct,puzzles_attempted,reading_min,screen_hrs,training_type,training_rpe,fight_micro_min,sunlight_min,skincare_am,skincare_pm,mood,energy,top3_done,whole_foods,notes';
@@ -29,19 +31,25 @@ export interface Snapshot {
   journal: JournalEntry[];
   projects: Project[];
   grocery: GroceryWeek | null;
+  profile: Profile;
+  checks: string[];
+  ideas: Idea[];
 }
 
 export async function loadAll(since: string, groceryWeek: string): Promise<Snapshot> {
   const db = supabase();
-  const [logs, habits, reviews, journal, projects, grocery] = await Promise.all([
+  const [logs, habits, reviews, journal, projects, grocery, profile, checks, ideas] = await Promise.all([
     db.from('daily_logs').select(DAILY_COLS).gte('log_date', since).order('log_date'),
     db.from('habit_checks').select('check_date,done').gte('check_date', since).order('check_date'),
     db.from('weekly_reviews').select('*').order('week_start').limit(60),
     db.from('journal_entries').select('entry_date,shipped,learned,tomorrow_top3,chess_lesson,book_idea').gte('entry_date', since).order('entry_date'),
     db.from('projects').select('id,name,track,status,next_step,sort,updated_at').order('sort'),
     db.from('grocery_weeks').select('week_start,checked').eq('week_start', groceryWeek).maybeSingle(),
+    db.from('profiles').select(PROFILE_COLS).maybeSingle(),
+    db.from('mission_checks').select('mission_key'),
+    db.from('ideas').select('id,track,title,body,status,created_at').order('created_at', { ascending: false }),
   ]);
-  for (const [name, r] of [['logs', logs], ['habits', habits], ['weekly reviews', reviews], ['journal', journal], ['projects', projects], ['groceries', grocery]] as const) {
+  for (const [name, r] of [['logs', logs], ['habits', habits], ['weekly reviews', reviews], ['journal', journal], ['projects', projects], ['groceries', grocery], ['profile', profile], ['missions', checks], ['ideas', ideas]] as const) {
     if (r.error) fail(`Loading ${name}`, r.error.message);
   }
   return {
@@ -51,6 +59,9 @@ export async function loadAll(since: string, groceryWeek: string): Promise<Snaps
     journal: (journal.data ?? []) as JournalEntry[],
     projects: (projects.data ?? []) as Project[],
     grocery: (grocery.data as GroceryWeek | null) ?? null,
+    profile: profile.data ? { ...DEFAULT_PROFILE, ...numeric(profile.data as Profile) } : DEFAULT_PROFILE,
+    checks: (checks.data ?? []).map((c) => (c as { mission_key: string }).mission_key),
+    ideas: (ideas.data ?? []) as Idea[],
   };
 }
 
@@ -120,4 +131,52 @@ export async function saveGrocery(week_start: string, checked: string[]): Promis
     .single();
   if (error) fail('Saving groceries', error.message);
   return data as GroceryWeek;
+}
+
+export async function saveProfile(profile: Profile): Promise<Profile> {
+  const row = parse(profileSchema, profile);
+  const { data, error } = await supabase().from('profiles').upsert(row, { onConflict: 'user_id' }).select(PROFILE_COLS).single();
+  if (error) fail('Saving settings', error.message);
+  return { ...DEFAULT_PROFILE, ...numeric(data as Profile) };
+}
+
+export async function setMission(key: string, done: boolean): Promise<void> {
+  const db = supabase().from('mission_checks');
+  const { error } = done ? await db.upsert({ mission_key: key }, { onConflict: 'user_id,mission_key' }) : await db.delete().eq('mission_key', key);
+  if (error) fail('Saving the mission', error.message);
+}
+
+export type IdeaInput = Pick<Idea, 'track' | 'title' | 'body' | 'status'>;
+
+export async function upsertIdea(input: IdeaInput, id?: string): Promise<Idea> {
+  const row = parse(ideaSchema, input);
+  const q = id ? supabase().from('ideas').update(row).eq('id', id) : supabase().from('ideas').insert(row);
+  const { data, error } = await q.select('id,track,title,body,status,created_at').single();
+  if (error) fail('Saving the idea', error.message);
+  return data as Idea;
+}
+
+export async function deleteIdea(id: string): Promise<void> {
+  const { error } = await supabase().from('ideas').delete().eq('id', id);
+  if (error) fail('Removing the idea', error.message);
+}
+
+const BG_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+/** Custom background goes to the private bucket under his own folder; returns its storage path. */
+export async function uploadBackground(userId: string, file: File): Promise<string> {
+  if (!BG_TYPES.includes(file.type)) throw new DataError('Use a JPG, PNG or WebP image.');
+  if (file.size > 8 * 1024 * 1024) throw new DataError('That image is over 8 MB.');
+  const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+  const path = `${userId}/background-${Date.now()}.${ext}`;
+  const { error } = await supabase().storage.from('backgrounds').upload(path, file, { contentType: file.type, upsert: false });
+  if (error) fail('Uploading the background', error.message);
+  return path;
+}
+
+/** Private bucket, so the image is served through a short-lived signed URL. */
+export async function backgroundUrl(path: string): Promise<string | null> {
+  const { data, error } = await supabase().storage.from('backgrounds').createSignedUrl(path, 60 * 60 * 12);
+  if (error) return null;
+  return data.signedUrl;
 }

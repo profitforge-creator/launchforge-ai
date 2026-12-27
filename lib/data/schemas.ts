@@ -49,6 +49,7 @@ export const weeklySchema = z.object({
   pullup_reps: int(0, 200), run_time: text(20), fight_classes: int(0, 30),
   chess_elo: int(0, 4000), puzzle_rating: int(0, 4000), puzzle_accuracy: num(0, 100),
   sat_score: int(400, 1600), sat_miss_types: text(500), pages_read: int(0, 10000), missing_work: int(0, 500),
+  community_members: int(0, 1e9), community_active: int(0, 1e9),
   money_in: num(0, 1e10), money_out: num(0, 1e10),
   what_worked: text(2000), what_died: text(2000), next_bet: text(2000),
 });
@@ -64,7 +65,7 @@ export const journalSchema = z.object({
 
 export const projectSchema = z.object({
   name: z.string().trim().min(1, 'Give it a name.').max(80),
-  track: z.enum(['business', 'game', 'app', 'school', 'body', 'other']),
+  track: z.enum(['business', 'game', 'app', 'community', 'school', 'body', 'other']),
   status: z.enum(['active', 'blocked', 'paused', 'shipped']),
   next_step: text(280),
 });
@@ -75,3 +76,22 @@ export function firstIssue(err: z.ZodError): string {
   const field = i.path.join('.').replace(/_/g, ' ');
   return field ? `${field}: ${i.message}` : i.message;
 }
+
+export const profileSchema = z.object({
+  display_name: text(40),
+  height_in: num(48, 96),
+  weight_lb: num(50, 500),
+  goal: z.enum(['recomp', 'cut', 'lean_gain']),
+  theme: z.enum(['wayne', 'cave']),
+  background: z.enum(['none', 'grid', 'skyline', 'carbon', 'custom']),
+  background_path: z.string().max(300).nullable(),
+  texture: z.number().min(0).max(1),
+  dim: z.number().min(0).max(0.95),
+});
+
+export const ideaSchema = z.object({
+  track: z.enum(['devmint', 'game', 'community', 'body', 'mind', 'life']),
+  title: z.string().trim().min(1, 'Give the idea a title.').max(120),
+  body: text(2000),
+  status: z.enum(['idea', 'next', 'doing', 'done']),
+});

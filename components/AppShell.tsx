@@ -14,6 +14,10 @@ import { TodayView } from '@/views/TodayView';
 import { LogView } from '@/views/LogView';
 import { HabitsView } from '@/views/HabitsView';
 import { FoodView } from '@/views/FoodView';
+import { OpsView } from '@/views/OpsView';
+import { LevelsView } from '@/views/LevelsView';
+import { SettingsView } from '@/views/SettingsView';
+import { Backdrop } from './Backdrop';
 
 // three.js is heavy; only download it when the Brain tab opens.
 const BrainView = dynamic(() => import('@/views/BrainView').then((m) => m.BrainView), {
@@ -83,28 +87,35 @@ export function AppShell() {
 
 /** The signed-in app. Separate from auth so the preview harness can render the exact same screens. */
 export function Dashboard({ name, email, onSignOut }: { name: string | null; email: string; onSignOut: () => void }) {
-  const { status, error, tab, load } = useLife();
+  const { status, error, tab, screen, load, profile } = useLife();
+  const view = screen ?? tab;
   return (
-    <div className="relative z-[1] mx-auto min-h-dvh max-w-[520px] px-4 pb-[calc(env(safe-area-inset-bottom)+96px)] pt-[calc(env(safe-area-inset-top)+10px)]">
-      <Header onSignOut={onSignOut} email={email} />
-      {status === 'error' ? (
-        <div className="panel mt-6 p-5">
-          <p className="mb-3 text-[14px] text-mute">{error}</p>
-          <Button onClick={() => void load()}>Try again</Button>
-        </div>
-      ) : status !== 'ready' ? (
-        <LoadingBody />
-      ) : (
-        <main key={tab} className="rise">
-          {tab === 'today' && <TodayView name={name} />}
-          {tab === 'log' && <LogView />}
-          {tab === 'habits' && <HabitsView />}
-          {tab === 'food' && <FoodView />}
-          {tab === 'brain' && <BrainView />}
-        </main>
-      )}
-      <TabBar />
-    </div>
+    <>
+      <Backdrop />
+      <div className="relative z-[1] mx-auto min-h-dvh max-w-[520px] px-4 pb-[calc(env(safe-area-inset-bottom)+96px)] pt-[calc(env(safe-area-inset-top)+10px)]">
+        <Header />
+        {status === 'error' ? (
+          <div className="panel mt-6 p-5">
+            <p className="mb-3 text-[14px] text-mute">{error}</p>
+            <Button onClick={() => void load()}>Try again</Button>
+          </div>
+        ) : status !== 'ready' ? (
+          <LoadingBody />
+        ) : (
+          <main key={view} className="rise">
+            {view === 'home' && <TodayView name={profile.display_name ?? name} />}
+            {view === 'ops' && <OpsView />}
+            {view === 'levels' && <LevelsView />}
+            {view === 'body' && <FoodView />}
+            {view === 'brain' && <BrainView />}
+            {view === 'log' && <LogView />}
+            {view === 'habits' && <HabitsView />}
+            {view === 'settings' && <SettingsView email={email} onSignOut={onSignOut} />}
+          </main>
+        )}
+        <TabBar />
+      </div>
+    </>
   );
 }
 

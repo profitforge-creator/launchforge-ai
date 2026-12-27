@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLife } from '@/lib/store';
 import { HABITS, type HabitDef } from '@/lib/plan';
-import { completion, level, totalXp } from '@/lib/metrics';
+import { completion, totalXp } from '@/lib/metrics';
+import { useDerived } from '@/lib/useCampaign';
 import { LOBES, hash, randomInside, rng, type Lobe, type V3 } from '@/components/brain/anatomy';
 import type { BrainNode } from '@/components/brain/scene';
 
@@ -113,15 +114,15 @@ export function BrainView() {
 
   useEffect(() => scene.current?.setHue(hue), [hue]);
 
-  const xp = totalXp(habits, logs, reviews);
-  const lvl = level(xp);
+  const { campaign } = useDerived();
+  const xp = totalXp(habits, logs, reviews) + campaign.missionXp;
   const totalChecks = habits.reduce((a, h) => a + h.done.length, 0);
   const strongest = [...AREAS].sort((a, b) => (areaScores[b.key] ?? 0) - (areaScores[a.key] ?? 0));
 
   return (
     <div className="space-y-3">
       <div className="pt-1">
-        <p className="label">Neural map · {nodes.length} neurons</p>
+        <p className="dossier text-mute">Neural map · {nodes.length} neurons</p>
         <h1 className="mt-1 font-serif text-[40px] leading-[0.95]">
           The <em>brain.</em>
         </h1>
@@ -151,7 +152,7 @@ export function BrainView() {
       <div className="grid grid-cols-3 gap-3">
         <Panel className="p-4">
           <span className="label">Level</span>
-          <div className="num mt-1 text-[26px] leading-none">{lvl.level}</div>
+          <div className="num mt-1 text-[26px] leading-none">{campaign.current.level.n}</div>
           <div className="num mt-1 text-[10.5px] text-faint">{xp.toLocaleString()} XP</div>
         </Panel>
         <Panel className="p-4">
@@ -174,7 +175,7 @@ export function BrainView() {
             return (
               <li key={a.key} className="flex items-center gap-3">
                 <span className="w-14 text-[13px]">{a.label}</span>
-                <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-black/[.06]">
+                <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-ink/[.06]">
                   <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${s * 100}%`, background: `linear-gradient(90deg, #1d4ed8, ${hue})` }} />
                 </div>
                 <span className="num w-10 text-right text-[12px] text-mute">{Math.round(s * 100)}%</span>

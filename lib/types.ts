@@ -64,6 +64,8 @@ export interface WeeklyReview {
   sat_miss_types: string | null;
   pages_read: number | null;
   missing_work: number | null;
+  community_members: number | null;
+  community_active: number | null;
   money_in: number | null;
   money_out: number | null;
   what_worked: string | null;
@@ -80,7 +82,7 @@ export interface JournalEntry {
   book_idea: string | null;
 }
 
-export type ProjectTrack = 'business' | 'game' | 'app' | 'school' | 'body' | 'other';
+export type ProjectTrack = 'business' | 'game' | 'app' | 'community' | 'school' | 'body' | 'other';
 export type ProjectStatus = 'active' | 'blocked' | 'paused' | 'shipped';
 
 export interface Project {
@@ -112,11 +114,42 @@ export function emptyWeekly(week_start: string): WeeklyReview {
     week_start, mrr: null, revenue: null, signups: null, activated: null, paying_users: null, churn: null, ad_spend: null, views: null,
     game_ccu_avg: null, game_ccu_peak: null, session_len_min: null, d1_retention_pct: null, robux_earned: null, avg_weight: null,
     waist_in: null, pullup_reps: null, run_time: null, fight_classes: null, chess_elo: null, puzzle_rating: null, puzzle_accuracy: null,
-    sat_score: null, sat_miss_types: null, pages_read: null, missing_work: null, money_in: null, money_out: null,
+    sat_score: null, sat_miss_types: null, pages_read: null, missing_work: null, community_members: null, community_active: null, money_in: null, money_out: null,
     what_worked: null, what_died: null, next_bet: null,
   };
 }
 
 export function emptyJournal(entry_date: string): JournalEntry {
   return { entry_date, shipped: null, learned: null, tomorrow_top3: [], chess_lesson: null, book_idea: null };
+}
+
+export type Theme = 'wayne' | 'cave';
+export type Background = 'none' | 'grid' | 'skyline' | 'carbon' | 'custom';
+
+export interface Profile {
+  display_name: string | null;
+  height_in: number | null;
+  weight_lb: number | null;
+  goal: 'recomp' | 'cut' | 'lean_gain';
+  theme: Theme;
+  background: Background;
+  background_path: string | null;
+  texture: number;
+  dim: number;
+}
+
+export const DEFAULT_PROFILE: Profile = {
+  display_name: null, height_in: null, weight_lb: null, goal: 'recomp', theme: 'cave', background: 'none', background_path: null, texture: 0.6, dim: 0.55,
+};
+
+export type IdeaTrack = 'devmint' | 'game' | 'community' | 'body' | 'mind' | 'life';
+export type IdeaStatus = 'idea' | 'next' | 'doing' | 'done';
+
+export interface Idea {
+  id: string;
+  track: IdeaTrack;
+  title: string;
+  body: string | null;
+  status: IdeaStatus;
+  created_at: string;
 }

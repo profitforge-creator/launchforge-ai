@@ -11,13 +11,13 @@ export const metadata: Metadata = {
   title: 'Apex',
   description: 'Life, habits, food and focus. One place.',
   applicationName: 'Apex',
-  appleWebApp: { capable: true, title: 'Apex', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'Apex', statusBarStyle: 'black-translucent' },
   robots: { index: false, follow: false },
   formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#fdfdfc',
+  themeColor: '#070708',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -25,13 +25,17 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" data-theme="cave" suppressHydrationWarning>
+      <head>
+        {/* Applies the saved theme before first paint so the switch never flashes. */}
+        <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem('apex-theme');if(t==='wayne'||t==='cave')document.documentElement.dataset.theme=t}catch(e){}` }} />
+      </head>
       <body className="grain min-h-dvh">
         {children}
         <Toaster
           position="top-center"
           toastOptions={{
-            className: '!rounded-2xl !border-black/10 !bg-white/90 !backdrop-blur-xl !font-sans !text-[13px] !shadow-[0_18px_40px_-20px_rgba(0,0,0,.35)]',
+            className: '!rounded-2xl !border-ink/10 !bg-surface/90 !text-ink !backdrop-blur-xl !font-sans !text-[13px] !shadow-[0_18px_40px_-20px_rgba(0,0,0,.35)]',
           }}
         />
       </body>

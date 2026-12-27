@@ -19,8 +19,8 @@ export function Stepper({
     <div className="flex items-center justify-between gap-3 py-2">
       <span className="text-[14px]">{label}</span>
       <div className="flex items-center gap-1.5">
-        <button type="button" aria-label={`Less ${label}`} onClick={() => bump(-step)} className="press grid h-9 w-9 place-items-center rounded-full bg-black/[.05] text-[18px] leading-none">−</button>
-        <label className="flex h-9 w-[86px] items-center justify-center gap-1 rounded-full border hair bg-white px-2">
+        <button type="button" aria-label={`Less ${label}`} onClick={() => bump(-step)} className="press grid h-9 w-9 place-items-center rounded-full bg-ink/[.05] text-[18px] leading-none">−</button>
+        <label className="flex h-9 w-[86px] items-center justify-center gap-1 rounded-full border hair bg-surface px-2">
           <input
             inputMode={decimals > 0 ? 'decimal' : 'numeric'}
             type="number"
@@ -37,7 +37,7 @@ export function Stepper({
           />
           {unit && <span className="text-[11px] text-faint">{unit}</span>}
         </label>
-        <button type="button" aria-label={`More ${label}`} onClick={() => bump(step)} className="press grid h-9 w-9 place-items-center rounded-full bg-black/[.05] text-[18px] leading-none">+</button>
+        <button type="button" aria-label={`More ${label}`} onClick={() => bump(step)} className="press grid h-9 w-9 place-items-center rounded-full bg-ink/[.05] text-[18px] leading-none">+</button>
       </div>
     </div>
   );
@@ -54,7 +54,7 @@ export function Scale({ label, value, onChange, max = 5 }: { label: string; valu
             key={n}
             aria-pressed={value === n}
             onClick={() => onChange(value === n ? null : n)}
-            className={cx('press num h-9 w-9 rounded-full text-[13px]', value === n ? 'ink' : 'bg-black/[.05] text-mute')}
+            className={cx('press num h-9 w-9 rounded-full text-[13px]', value === n ? 'ink' : 'bg-ink/[.05] text-mute')}
           >
             {n}
           </button>
@@ -68,7 +68,7 @@ export function Toggle({ label, value, onChange }: { label: string; value: boole
   return (
     <button type="button" onClick={() => onChange(!value)} className="flex w-full items-center justify-between py-2" aria-pressed={!!value}>
       <span className="text-[14px]">{label}</span>
-      <span className={cx('relative h-7 w-12 rounded-full transition-colors', value ? 'ink' : 'bg-black/10')}>
+      <span className={cx('relative h-7 w-12 rounded-full transition-colors', value ? 'ink' : 'bg-ink/10')}>
         <span className={cx('absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform', value ? 'translate-x-[22px]' : 'translate-x-0.5')} />
       </span>
     </button>
@@ -76,7 +76,7 @@ export function Toggle({ label, value, onChange }: { label: string; value: boole
 }
 
 export function TextField({ label, value, onChange, placeholder, multiline = false, max = 500 }: { label: string; value: string | null; onChange: (v: string) => void; placeholder?: string; multiline?: boolean; max?: number }) {
-  const cls = 'w-full rounded-2xl border hair bg-white px-3.5 py-2.5 text-[14px] outline-none placeholder:text-faint focus:border-black/30';
+  const cls = 'w-full rounded-2xl border hair bg-surface px-3.5 py-2.5 text-[14px] outline-none placeholder:text-faint focus:border-ink/30';
   return (
     <label className="block py-1.5">
       <span className="label mb-1.5 block">{label}</span>
